@@ -1,0 +1,1708 @@
+/* فایل: nikang_parking/css/style.css */
+
+@font-face {
+    font-family: 'B Nazanin';
+    src: url('../font/BNaznnBd.ttf') format('truetype'),
+         url('../font/BNaznnBd.woff2') format('woff2');
+    font-weight: bold;
+    font-style: normal;
+}
+
+:root {
+    /* متغیرهای رنگ */
+    --bg: #0017185b;
+    --text: #270f0fde;
+    --card-bg: #c4d1cddd;
+    --border: #000000;
+    --input-bg: #ffffff66;
+    --header-bg: #0056b3;
+    --header-text: #ffffff;
+    --primary-btn-bg: #275bd0ca;
+    --primary-btn-hover-bg: #0056b3;
+    --secondary-btn-bg: #444e4ad2;
+    --secondary-btn-hover-bg: #063c3e;
+    --table-header-bg: #2e99ff;
+    --table-border: #002101;
+    --odd-row-bg: #ebede2e1;
+    --icon-color: #000000fe;
+    --old-visitor-bg: #592c32;
+    --old-visitor-text: #a79d35;
+    --delete-btn-bg: #dc3545;
+    --delete-btn-hover-bg: #bd2130;
+    --dashboard-card-bg:#94b296ec;
+    --export-btn-bg: #28a745;
+    --export-btn-text: #ffffff;
+    --export-btn-hover-bg: #218838;
+    --light-table-header-bg: #a6d6c0d9;
+    --light-border: #4dbd8a;
+
+    /* سایه دکمه‌ها */
+    --btn-shadow-base: 0 4px 8px rgba(0, 0, 0, 0.89);
+    --btn-shadow-hover: 0 8px 16px rgba(0, 0, 0, 0.6);
+    --btn-shadow-active: inset 0 2px 5px rgba(27, 2, 2, 0.767);
+
+    /* رنگ‌های دکمه‌های عملیات */
+    --btn-edit-bg: #007bff76;
+    --btn-edit-hover-bg: #007bff;
+    --btn-exit-bg: #2ecc71;
+    --btn-exit-hover-bg: #27ae60;
+    --btn-delete-bg: #e74c3c;
+    --btn-delete-hover-bg: #c0392b;
+    --btn-action-text: #180606;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+#mu-progress {
+    background: #ff9800 !important;
+    height: 3px !important;
+    box-shadow: 0 0 12px rgba(255, 152, 0, 0.75);
+}
+
+/* ========== آنیمیشن گرادیانت برای کل صفحه ========== */
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+    line-height: 1.2;
+    direction: rtl;
+    font-size: 15px;
+    overflow-x: auto;
+    background: #0a0a1a;
+}
+
+.container {
+    background: transparent;
+    border-radius: 10px;
+    margin: 20px auto;
+    padding: 5px;
+}
+
+/* ========================================= */
+/* تنظیمات هدر */
+/* ========================================= */
+header {
+    text-align: center;
+    padding: 10px;
+    border-radius: 15px 15px 0 0;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    box-shadow: 10px 5px 5px rgba(0,0,0,0.919);
+    border: 6px double #ffffff;
+    position: relative; 
+    min-height: 230px;
+    background-color: var(--header-bg);
+    color: var(--header-text);
+    background-image: linear-gradient(rgba(0, 86, 179, 0.5), rgba(0, 86, 179, 0)), url('../img/NCP.webp');
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+}
+
+.main-title {
+    margin: 0 0 8px 0;
+    font-size: 2em;
+    font-weight: bold;
+    width: 100%;
+    text-align: center;
+}
+
+.header-controls {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 10px;
+}
+
+.wavy-bezier {
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: 0;
+
+  /* گرادیانت رنگین‌کمانی */
+  background: linear-gradient(
+      90deg,
+      #faff61 0%,
+      #faff61 20%,
+      #ff9f06ea 60%,
+      #f81e1e 80%,
+      #f81e1e 100%
+  );
+  background-size: 400% 200%;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+
+  /* انیمیشن */
+  animation: waveBG-bezier 15s cubic-bezier(.42,0,.58,1) 3s infinite;
+
+  display: inline-block;
+  position: relative;
+  width: fit-content;
+
+  text-shadow:
+    2px 2px 4px #1e1717ac,
+    4px 4px 8px rgba(0,0,0,0.3),
+    3px 3px 6px rgba(255,255,255,0.3);
+}
+
+@keyframes waveBG-bezier {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.header-right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+}
+
+.header-left-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;        
+    justify-content: center;    
+    text-align: center;
+    font-weight: bold;
+    font-size: 1.3em;
+    direction: auto;
+    background: #751ba6a3;
+    border: 5px double #ffffff;
+    box-shadow: 3px 7px 15px 5px #050406;
+    padding: 10px 10px;
+    border-radius: 60px;
+    min-width: 90px;
+    min-height: 90px;
+    margin-top: 70px;
+    margin-bottom: 10px;
+}
+
+#current-time {
+    font-family: 'Courier New', Consolas, monospace;   
+    display: inline-block;
+    width: 8ch;                    
+    text-align: center;            
+    white-space: nowrap;           
+    transform: translateZ(0);
+}
+
+#current-date-jalali {
+    font-size: 1em;
+    color: #c7d424;
+}
+
+/* ========================================= */
+/* استایل‌های بخش‌ها */
+/* ========================================= */
+section {
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 10px;
+    box-shadow: 10px 5px 5px rgba(0,0,0,0.919);
+}
+
+.registration-form-section {
+    background: rgba(15, 20, 50, 0.85);
+    color: #ddd;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow-x: auto;
+}
+
+.registration-form-section .fas,
+.registration-form-section .far,
+.registration-form-section .fab,
+.registration-form-section [class*="fa-"] {
+    color: #2cecebbd;        
+}
+
+.filters-search-section {
+    background: rgba(15, 20, 50, 0.85);
+    color: #ddd;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    position: relative;
+    z-index: 100;
+}
+.filters-search-section .fas,
+.filters-search-section .far,
+.filters-search-section .fab,
+.filters-search-section [class*="fa-"] {
+    color:#ed9d39d2;        
+}
+.visitors-list-section {
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.visitors-list-section h2 {
+    color: var(--text);
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+    display: inline-block;
+}
+
+/* ========================================= */
+/* استایل‌های فرم‌ها و ورودی‌ها */
+/* ========================================= */
+h2 {
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 20px;
+    font-size: 1.8em;
+}
+
+.registration-form-section .form-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr) !important; 
+    gap: 10px;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.registration-form-section textarea {
+    height: 100%;
+    min-height: 80px;
+    resize: vertical;
+}
+
+label {
+    margin-bottom: 5px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap; 
+}
+
+label .required {
+    color: red;
+    font-size: 1em;
+}
+
+input[type="text"],
+input[type="datetime-local"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+    width: 100%;
+    padding: 8px;
+    border-radius: 10px;
+    box-sizing: border-box;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+    font-size: 0.9em;
+    font-weight: bold;
+    background-color: var(--input-bg);
+    border: 2px solid var(--border);
+    color: var(--text);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: rgba(0, 0, 0, 0.45);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    padding: 5px;
+    border-radius: 9px;
+    background-color: #f0f0f0;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    background-color: #e0e0e0;
+}
+
+/* Carwash Toggle Switch */
+.carwash-toggle {
+    position: relative;
+    display: inline-block;
+    width: 60px;
+    height: 32px;
+    cursor: pointer;
+}
+
+.carwash-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.carwash-slider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #cbd5e0;
+    border-radius: 32px;
+    transition: all 0.3s ease;
+}
+
+.carwash-slider::before {
+    content: '';
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #fff;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.carwash-toggle input:checked + .carwash-slider {
+    background: linear-gradient(135deg, #38a169 0%, #48bb78 100%);
+}
+
+.carwash-toggle input:checked + .carwash-slider::before {
+    transform: translateX(28px);
+}
+
+/* Carwash Dropdown Menu */
+.carwash-dropdown {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 12px;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+
+.carwash-dropdown-toggle {
+    background: linear-gradient(135deg, #b8860b, #daa520);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 4px 12px rgba(218, 165, 32, 0.4);
+    transition: all 0.3s ease;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+
+.carwash-dropdown-toggle:hover {
+    background: linear-gradient(135deg, #daa520, #f0c040);
+    box-shadow: 0 6px 16px rgba(218, 165, 32, 0.6);
+    transform: translateY(-1px);
+}
+
+.carwash-dropdown.has-alerts .carwash-dropdown-toggle {
+    background: linear-gradient(135deg, #c53030, #e53e3e);
+    box-shadow: 0 4px 12px rgba(197, 48, 48, 0.4);
+    animation: carwashPulse 2s ease-in-out infinite;
+}
+
+.carwash-dropdown.has-alerts .carwash-dropdown-toggle:hover {
+    background: linear-gradient(135deg, #e53e3e, #fc5c5c);
+    box-shadow: 0 6px 16px rgba(197, 48, 48, 0.6);
+}
+
+@keyframes carwashPulse {
+    0%, 100% { box-shadow: 0 4px 12px rgba(197, 48, 48, 0.4); }
+    50% { box-shadow: 0 4px 20px rgba(197, 48, 48, 0.7); }
+}
+
+.spark-icon {
+    animation: sparkRotate 2s ease-in-out infinite;
+}
+
+@keyframes sparkRotate {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-10deg); }
+    75% { transform: rotate(10deg); }
+}
+
+.carwash-badge {
+    background: #fff;
+    color: #c53030;
+    font-size: 0.85rem;
+    font-weight: bold;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+}
+
+.carwash-chevron {
+    font-size: 0.75rem;
+    transition: transform 0.3s ease;
+}
+
+.carwash-dropdown.open .carwash-chevron {
+    transform: rotate(180deg);
+}
+
+.carwash-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    min-width: 420px;
+    max-width: 550px;
+    max-height: 400px;
+    overflow-y: auto;
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+    z-index: 1000;
+    margin-top: 6px;
+}
+
+.carwash-dropdown.open .carwash-dropdown-menu {
+    display: block;
+}
+
+.carwash-empty {
+    padding: 20px;
+    text-align: center;
+    color: var(--text);
+    opacity: 0.6;
+    font-size: 0.95rem;
+}
+
+.carwash-dropdown .carwash-alert-item {
+    background: var(--card-bg);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border: 1px solid var(--border);
+    border-right: 4px solid #d69e2e;
+    gap: 10px;
+}
+
+.carwash-dropdown .carwash-alert-item.is-critical {
+    border-right-color: #c53030;
+    background: rgba(197, 48, 48, 0.08);
+}
+
+.carwash-alert-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.carwash-alert-name {
+    font-weight: bold;
+    color: var(--text);
+    font-size: 1rem;
+}
+
+.carwash-alert-car {
+    color: var(--text);
+    font-size: 0.9rem;
+    opacity: 0.85;
+}
+
+.carwash-alert-plate {
+    font-weight: bold;
+    color: var(--text);
+    font-size: 0.95rem;
+    direction: ltr;
+    text-align: right;
+}
+
+.carwash-alert-time {
+    color: var(--text);
+    font-size: 0.8rem;
+    opacity: 0.7;
+}
+
+.carwash-alert-buttons {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.carwash-dropdown .btn-postpone {
+    background-color: #3182ce;
+    color: #fff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+
+.carwash-dropdown .btn-postpone:hover {
+    background-color: #2b6cb0;
+}
+
+.carwash-dropdown .btn-cancel-carwash {
+    background-color: var(--delete-btn-bg);
+    color: #fff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+
+.carwash-dropdown .btn-cancel-carwash:hover {
+    background-color: var(--delete-btn-hover-bg);
+}
+
+.carwash-dropdown .btn-dismiss-alert {
+    background-color: #718096;
+    color: #fff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+
+.carwash-dropdown .btn-dismiss-alert:hover {
+    background-color: #4a5568;
+}
+
+/* Carwash Alert Badge (New Header Badge) */
+.carwash-alert-badge {
+    background: linear-gradient(135deg, #b8860b, #daa520);
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 12px rgba(218, 165, 32, 0.4);
+    transition: all 0.3s ease;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+    white-space: nowrap;
+}
+
+.carwash-alert-badge:hover {
+    background: linear-gradient(135deg, #daa520, #f0c040);
+    box-shadow: 0 6px 16px rgba(218, 165, 32, 0.6);
+    transform: translateY(-1px);
+}
+
+.carwash-alert-badge.has-alerts {
+    background: linear-gradient(135deg, #c53030, #e53e3e);
+    box-shadow: 0 4px 12px rgba(197, 48, 48, 0.4);
+    animation: carwashPulse 2s ease-in-out infinite;
+}
+
+.carwash-alert-badge.has-alerts:hover {
+    background: linear-gradient(135deg, #e53e3e, #fc5c5c);
+    box-shadow: 0 6px 16px rgba(197, 48, 48, 0.6);
+}
+
+.carwash-badge-count {
+    background: #fff;
+    color: #c53030;
+    font-size: 0.8rem;
+    font-weight: bold;
+    min-width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    margin-right: 4px;
+}
+
+#paid_amount {
+    text-align: left;
+    direction: ltr;
+}
+
+/* ========================================= */
+/* دکمه‌ها (دکمه‌های عادی و کلاسیک) */
+/* ========================================= */
+button,
+.btn-dashboard,
+.dropdown-toggle {
+    padding: 8px 8px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.9em;
+    border: 1px solid;
+    margin-top: 8px;
+    transition: background-color 0.5s ease, box-shadow 0.4s ease, transform 0.5s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    transform: translateY(0);
+    box-shadow: var(--btn-shadow-base);
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+
+button:hover,
+.btn-dashboard:hover,
+.dropdown-toggle:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--btn-shadow-hover);
+}
+
+button:active,
+.btn-dashboard:active,
+.dropdown-toggle:active {
+    transform: translateY(1px);
+    box-shadow: var(--btn-shadow-active);
+}
+
+.btn-primary { background-color: var(--primary-btn-bg); color: #fff; }
+.btn-primary:hover { background-color: var(--primary-btn-hover-bg); }
+.btn-secondary { background-color: var(--secondary-btn-bg); color: #fff; }
+.btn-secondary:hover { background-color: var(--secondary-btn-hover-bg); }
+
+.btn-dashboard { background-color: #6f42c19b; color: white; text-decoration: none; }
+.btn-dashboard:hover { background-color: #5a32a3; }
+
+.btn-export-excel { background-color: #1d51a3a7; color: var(--export-btn-text); }
+.btn-export-excel:hover { background-color: var(--export-btn-hover-bg); }
+
+.btn-edit { background-color: var(--btn-edit-bg); color: var(--btn-action-text); }
+.btn-edit:hover { background-color: var(--btn-edit-hover-bg); }
+
+.btn-exit { background-color: var(--btn-exit-bg); color: var(--btn-action-text); }
+.btn-exit:hover { background-color: var(--btn-exit-hover-bg); }
+
+.btn-cancel-exit { background-color: #f39c12; color: var(--btn-action-text); }
+.btn-cancel-exit:hover { background-color: #e67e22; }
+
+.btn-delete { background-color: var(--btn-delete-bg); color: var(--btn-action-text); }
+.btn-delete:hover { background-color: var(--btn-delete-hover-bg); }
+
+/* ======================================================= */
+/* استایل دکمه‌های سه بعدی و ژله‌ای اختصاصی (حل مشکل کلیک پیاپی) */
+/* ======================================================= */
+.Btn {
+    position: relative;
+    min-width: 180px;
+    height: 55px;
+    border-radius: 45px;
+    border: none;
+    color: white !important;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-family: 'B Nazanin', Tahoma, sans-serif;
+    font-size: 1.2rem;
+    font-weight: bold;
+    padding: 0 20px;
+    box-sizing: border-box;
+    text-decoration: none;
+    transition: transform 0.1s ease;
+    user-select: none;
+}
+
+/* خط براق و مرواریدی فوقانی دکمه */
+.Btn::before {
+    width: 70%;
+    height: 2px;
+    position: absolute;
+    background-color: rgba(250, 250, 250, 0.678);
+    content: "";
+    filter: blur(1px);
+    top: 7px;
+    left: 15%;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* خط براق و مرواریدی تحتانی دکمه */
+.Btn::after {
+    width: 70%;
+    height: 2px;
+    position: absolute;
+    background-color: rgba(250, 250, 250, 0.137);
+    content: "";
+    filter: blur(1px);
+    bottom: 7px;
+    left: 15%;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* این کلاس با کلیک جاوااسکریپت به دکمه الصاق و مجدد برداشته می‌شود */
+.Btn.animate-jello {
+    animation: jello-horizontal 0.9s both;
+}
+
+.Btn:active {
+    transform: scale(0.96);
+}
+
+/* ۱. رنگ بنفش سه بعدی برای دکمه ثبت و بروزرسانی */
+.btn-jello-submit {
+    background-color: rgb(97,11,255);
+    box-shadow: 0px 10px 10px rgb(210, 187, 253) inset,
+                0px 5px 10px rgba(5, 5, 5, 0.212),
+                0px -10px 10px rgb(124, 54, 255) inset;
+}
+
+/* ۲. رنگ زغال‌سنگی/نقره‌ای سه بعدی برای دکمه پاک کردن فرم */
+.btn-jello-clear {
+    background-color: rgb(112,82,148);
+    box-shadow: 0px 10px 10px rgb(180, 190, 200) inset,
+                0px 5px 10px rgba(5, 5, 5, 0.212),
+                0px -10px 10px rgb(79,56,109) inset;
+}
+
+/* ۳. رنگ قرمز/آجری سه بعدی هشدار برای دکمه ریست فیلترها */
+.btn-jello-reset {
+    background-color:rgba(166,141,100,0.713);
+    box-shadow: 0px 10px 10px rgb(245, 183, 177) inset,
+                0px 5px 10px rgba(5, 5, 5, 0.212),
+                0px -10px 10px rgb(192, 57, 43) inset;
+}
+
+/* فریم‌های انیمیشن ژله‌ای حرکتی */
+@keyframes jello-horizontal {
+    0% { transform: scale3d(1, 1, 1); }
+    30% { transform: scale3d(1.25, 0.75, 1); }
+    40% { transform: scale3d(0.75, 1.25, 1); }
+    50% { transform: scale3d(1.15, 0.85, 1); }
+    65% { transform: scale3d(0.95, 1.05, 1); }
+    75% { transform: scale3d(1.05, 0.95, 1); }
+    100% { transform: scale3d(1, 1, 1); }
+}
+
+.form-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+    gap: 10px;
+}
+.form-buttons button, .form-buttons .Btn {
+    flex: 1;
+    max-width: 200px;
+}
+
+/* ========================================= */
+/* فیلترها و جستجو */
+/* ========================================= */
+.filters-container {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 15px;
+    align-items: flex-end;
+    justify-content: flex-start;
+    margin-bottom: 15px;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+    flex: 2;
+}
+
+.filter-search-group { flex: 2 !important; }
+.filter-card-number-group { flex: 2 !important; }
+
+.filter-group .dropdown-toggle {
+    width: 100%;
+    justify-content: space-between;
+}
+
+.filters-container .btn {
+    align-self: flex-end;
+    height: fit-content;
+    white-space: nowrap;
+}
+
+.filter-buttons {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.filters-second-row {
+    display: flex;
+    justify-content: flex;
+    gap: 10px;
+    width: 100%;
+    margin-top: 15px;
+    min-width: 1000px;
+}
+
+.filters-second-row .dropdown-filter {
+    min-width: 120px;
+    flex: none;
+    max-width: 150px;
+}
+
+.dropdown-filter {
+    position: relative;
+    display: inline-block;
+    width: 100%; 
+}
+.dropdown-toggle {
+    background-color: #0064fed0;
+    color: white;
+}
+.dropdown-toggle .fas.fa-caret-down { margin-right: auto; }
+
+.dropdown-menu {
+    display: none;
+    position: absolute;
+    background: linear-gradient(to bottom right, #5d99cc 0%, #006e3edd 100%);
+
+    width: 100%;
+    min-width: auto;
+    box-sizing: border-box;
+    box-shadow: 0 0 5px #fff,
+            0 0 15px #16ddca,
+            0 0 30px #6fd14c,
+            0 0 60px #2a4506;
+
+    z-index: 100;
+    border-radius: 10px;
+    padding: 5px; 
+    margin-top: 5px;
+    border: 1px solid var(--border);
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.dropdown-menu label {
+    display: block;
+    padding: 1px 1px;
+    cursor: pointer;
+    align-items: center;
+    color: #fff;
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+}
+.dropdown-menu input[type="radio"] { margin-left: 4px; width: auto; }
+.dropdown-filter.active .dropdown-menu { display: block; }
+
+/* ========================================= */
+/* جدول */
+/* ========================================= */
+.table-container {
+    overflow-x: auto;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 0;
+    text-align: center;
+    color: var(--text);
+    min-width: 1200px;
+    font-size: 0.9rem;
+}
+
+th, td {
+    padding: 12px 10px;
+    text-align: center;
+    border: 1px solid var(--table-border);
+    font-family: 'B Nazanin', 'Nazanin', Tahoma, sans-serif;
+    vertical-align: middle;
+}
+
+td:nth-child(8) { text-align: center; direction: ltr; }
+
+thead {
+    background-color: var(--table-header-bg);
+    color: var(--header-text);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+thead th {
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.5px;
+    padding: 14px 10px;
+    border-bottom: 2px solid var(--border);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+tbody tr {
+    transition: all 0.15s ease;
+}
+
+tbody tr:nth-child(even) {
+    background-color: var(--odd-row-bg);
+}
+
+tbody tr:nth-child(odd) {
+    background-color: var(--card-bg);
+}
+
+tbody tr:hover {
+    background-color: var(--primary-btn-bg);
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+tbody tr:last-child td {
+    border-bottom: 1px solid var(--table-border);
+}
+
+/* ========================================= */
+/* استایل‌های اختصاصی پلاک خودرو */
+/* ========================================= */
+.plate-container {
+    display: flex;
+    flex-direction: row; 
+    gap: 1px; 
+    justify-content: center;
+    align-items: center;
+    direction: ltr; 
+}
+
+.plate-box {
+    border: 2px double #000080; 
+    border-radius: 3px;
+    padding: 1px 1px;
+    font-weight: bold;
+    font-size: 1em;
+    background-color: #ffffff; 
+    color: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 15px;
+    box-shadow: 1px 1px 2px rgba(0,0,0,0.9);
+}
+
+.plate-box.plate-letter {
+    font-family: 'B Nazanin', Tahoma, sans-serif;
+    padding-top: 1px; 
+}
+.plate-box.plate-iran {
+  color: #000000;
+  background-color:#92d2dd;
+}
+
+/* ========================================= */
+
+.old-visitor-row {
+    background-color: var(--old-visitor-bg) !important;
+    color: var(--old-visitor-text);
+}
+
+.old-visitor-row td {
+    color: var(--old-visitor-text);
+}
+
+.action-buttons {
+    display: flex !important; 
+    flex-wrap: nowrap !important; 
+    gap: 13px; 
+    justify-content: center;
+    align-items: center;
+    min-width: 70px; 
+}
+
+.action-buttons .btn {
+    width: 30px !important;
+    height: 30px !important;
+    padding: 0 !important;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    box-shadow: var(--btn-shadow-base);
+    transition: all 0.15s ease;
+}
+
+.action-buttons .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--btn-shadow-hover);
+}
+
+.action-buttons .btn:active {
+    transform: translateY(0);
+    box-shadow: var(--btn-shadow-active);
+}
+
+.action-buttons .btn i {
+    font-size: 0.95rem !important;
+    font-weight: 600;
+    color: var(--btn-action-text);
+}
+
+.original-index-badge {
+    display: inline-block;
+    font-size: 0.8em;
+    color: #000000;
+    background-color: rgba(255, 255, 255, 0.6);
+    padding: 0 5px;
+    border-radius: 15px;
+    margin-right: 5px;
+    font-weight: bold;
+}
+
+/* ========================================= */
+/* آیکون‌ها و فوتر قدیمی */
+/* ========================================= */
+.fas { color: var(--icon-color); }
+
+footer {
+    text-align: center;
+    padding: 15px;
+    margin-top: 30px;
+    border-top: 1px double var(--border);
+    font-size: 1em;
+    color: #000000;
+}
+.contact-info, .designer-info { margin-bottom: 5px; }
+
+/* ========================================= */
+/* داشبورد و مودال */
+/* ========================================= */
+.dashboard-cards .card {
+    transform: skewX(-0deg);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.dashboard-cards .card:hover {
+    transform: skewX(-4deg) translateY(-4px);
+    box-shadow: 0 20px 30px #0000008a;
+}
+
+.dashboard-cards .card > * {
+    transform: skewX(1deg);
+}
+.dashboard-cards .card:hover > * {
+    transform: skewX(2deg);
+}
+.dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+.card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 20, 50, 0.75);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+    text-align: center;
+    transition: all 0.3s ease;
+    border: 5px solid #40eff2;
+}
+
+.card:hover {
+    transform: translateY(-6px);
+    background: #9ddcefdf;
+    box-shadow: 0 20px 35px rgba(0, 0, 0, 0.15);
+    border-color: #f00c0ce3;
+}
+
+.card i {
+    display: block;
+    margin-bottom: 15px;
+    font-size: 3rem;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.card h3 {
+    margin-top: 0;
+    color: #1e2a47;
+    font-size: 1.6rem;
+    font-family: 'B Nazanin', sans-serif;
+}
+
+.value {
+    font-size: 2.5rem;
+    font-weight: bold;
+    margin: 15px 3px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.service-list { text-align: right; list-style: none; padding: 0; }
+.service-list li { padding: 10px 2px; border-bottom: 1px dashed var(--border); }
+.service-list li span { float: left; font-weight: bold; }
+
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.9);
+}
+.modal-content {
+    background-color: var(--card-bg);
+    margin: 10% auto;
+    padding: 25px;
+    border-radius: 15px;
+    width: 90%;
+    max-width: 500px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+    position: relative;
+    transform: translateY(-50%);
+    top: 50%;
+    border: 1px solid var(--border);
+}
+.modal h2 { margin-top: 0; margin-bottom: 20px; text-align: center; color: var(--text); font-size: 1.4rem; }
+.modal-form { display: flex; flex-direction: column; gap: 20px; }
+.modal-form .form-group { margin-bottom: 15px; }
+.modal-form label { display: block; margin-bottom: 8px; font-weight: bold; }
+.modal-form input[type="date"] { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border); font-family: 'B Nazanin', 'Nazanin', sans-serif; font-size: 1rem; }
+.modal-buttons { display: flex; gap: 15px; margin-top: 20px; }
+.modal-buttons button { flex: 1; padding: 12px; font-size: 1rem; }
+.close { position: absolute; top: 15px; left: 15px; font-size: 28px; font-weight: bold; cursor: pointer; color: #aaa; transition: color 0.5s; }
+.close:hover { color: #f44336; }
+
+#scroll-buttons-container {
+    position: fixed;
+    bottom: 30px;
+    left: 30px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+.scroll-btn {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.5s ease;
+    transform: translateY(0);
+    background-color: var(--primary-btn-bg);
+    color: #fff;
+    box-shadow: var(--btn-shadow-base);
+}
+.scroll-btn:hover { transform: translateY(-3px); background-color: var(--primary-btn-hover-bg); box-shadow: var(--btn-shadow-hover); }
+.scroll-btn:active { transform: translateY(1px); box-shadow: var(--btn-shadow-active); }
+
+/* ========================================= */
+/* استایل‌های ساعت آنالوگ */
+/* ========================================= */
+.analog-clock-container {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    z-index: 50;
+    direction: ltr;
+}
+
+/* ========================================= */
+/* حاشیه گرادیانت چرخشی برای باکس پلاک */
+/* ========================================= */
+.plate-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border-radius: 15px;
+    padding: 0;
+    background: transparent;
+}
+
+.plate-input-wrapper::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 15px;
+    padding: 3px; 
+    background: linear-gradient(135deg, #ff0000, #ff8c00, #ffd700, #00ff00, #00ced1, #1e90ff, #8a2be2, #ff1493);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    z-index: 0;
+}
+
+.plate-input-wrapper::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    right: 3px;
+    bottom: 3px;
+    background: var(--input-bg, #a6c5a2b9); 
+    border-radius: 12px;
+    z-index: 1;
+}
+
+.plate-input-wrapper input {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    text-align: center;
+    font-size: 1.1em;
+    font-weight: bold;
+    padding: 8px 12px;
+    color: var(--text, #000);
+    margin: 3px;
+    border-radius: 12px;
+}
+
+.plate-input-wrapper input::placeholder {
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.plate-input-wrapper:focus-within {
+    box-shadow: 0 0 15px rgba(255, 100, 0, 0.6), 0 0 30px rgba(0, 200, 255, 0.4);
+    transition: box-shadow 0.3s ease;
+}
+
+/* پشتیبانی از مرورگرهای قدیمی */
+@supports not (mask: linear-gradient(#fff 0 0)) {
+    .plate-input-wrapper::before {
+        background: linear-gradient(135deg, #ff0000, #ff8c00, #00ff00, #1e90ff, #8a2be2, #ff1493);
+        background-size: 400% 400%;
+        animation: gradientFallback 5s ease infinite;
+        padding: 0;
+        -webkit-mask: none;
+        mask: none;
+    }
+    
+    .plate-input-wrapper {
+        background: linear-gradient(135deg, #ff0000, #ff8c00, #00ff00, #1e90ff, #8a2be2, #ff1493);
+        background-size: 400% 400%;
+        animation: gradientFallback 5s ease infinite;
+        padding: 3px;
+    }
+    
+    .plate-input-wrapper::after {
+        top: 0; left: 0; right: 0; bottom: 0;
+    }
+    
+    @keyframes gradientFallback {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+}
+
+
+/* استایل‌های dropdown برای منوی کاربر */
+.user-menu {
+    position: relative;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 5px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.user-menu-greeting {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.user-menu-name {
+    color: #ff9800;
+    font-weight: bold;
+}
+.dropbtn {
+    background-color: #e38a8a;
+    color: #edeaea;
+    padding: 4px 9px;
+    font-size: 13px;
+    line-height: 1;
+    border: 1px solid #fff;
+    border-radius: 4px;
+    margin: 1px;
+    cursor: pointer;
+    transition: background-color .2s;
+}
+.dropbtn:hover { background-color: #d17474; }
+.dropdown-content {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: auto;
+    right: 0;
+    background: linear-gradient(to bottom right, #000000 0%, #70b7ff 100%);
+    min-width: 190px;
+    max-height: 70vh;
+    overflow-y: auto;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 8px 16px 0 rgba(0, 0, 0, 0.2);
+    z-index: 100;
+}
+.dropdown-content a,
+.dropdown-group-toggle {
+    color: white;
+    padding: 10px 14px;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 13px;
+    font-family: inherit;
+    background: none;
+    border: 0;
+    text-align: right;
+    cursor: pointer;
+}
+.dropdown-content a:hover,
+.dropdown-group-toggle:hover { background-color: rgba(255, 255, 255, 0.18); }
+.dropdown-content a i,
+.dropdown-group-toggle i { width: 16px; text-align: center; }
+.dropdown-content.show { display: block; }
+
+/* جداکننده و گروه تنظیمات */
+.dropdown-divider {
+    height: 1px;
+    margin: 4px 8px;
+    background: rgba(255, 255, 255, 0.25);
+}
+.dropdown-group { position: relative; }
+.dropdown-group-toggle {
+    justify-content: space-between;
+    font-weight: bold;
+}
+.dropdown-group-toggle > span { display: inline-flex; align-items: center; gap: 8px; }
+.dropdown-caret {
+    width: auto !important;
+    font-size: 10px;
+    transition: transform .2s ease;
+}
+.dropdown-caret.is-open { transform: rotate(180deg); }
+.dropdown-submenu {
+    display: none;
+    padding-right: 10px;
+    border-right: 2px solid rgba(255, 255, 255, 0.35);
+    margin: 2px 10px 6px 14px;
+    animation: submenuOpen .18s ease-out;
+}
+.dropdown-submenu.show { display: block; }
+.dropdown-submenu a {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    border-radius: 4px;
+}
+.dropdown-submenu a.dropdown-danger { color: #ffd7d7; }
+.dropdown-submenu a.dropdown-danger:hover { background-color: rgba(220, 53, 69, 0.45); }
+.dropdown-license {
+    padding: 8px 14px;
+    font-size: 11.5px;
+    color: #ffe066;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.25);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+@keyframes submenuOpen {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dropdown-submenu { animation: none; }
+    .dropdown-caret { transition: none; }
+}
+
+.entrance {
+    background-image: linear-gradient(rgba(222, 175, 175, 0.196), rgba(203, 119, 119, 0.235)), url('../img/1.gif');
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-color: #ffffff4b; 
+    border: 2px solid #fff;
+    padding: 100px;
+    margin: 20px 200px;
+    box-shadow: 0 5px 10px;
+    overflow-x: auto; 
+}
+
+/* ===== فوتر مدرن با نور متحرک رفت و برگشتی اصولی ===== */
+.modern-footer-simple {
+    background: linear-gradient(145deg, #1e2a3a, #0f1722);
+    border-radius: 10px 10px 0 0;
+    margin-top: 50px;
+    padding: 20px 15px;
+    box-shadow: 0 -8px 20px rgba(0,0,0,0.2);
+    position: relative;     /* الزامی برای تراز شدن نور متحرک */
+    overflow: hidden;       /* جهت جلوگیری از بیرون زدن نور از لبه‌های گرد فوتر */
+}
+
+/* ساختار خط نور درخشان متحرک */
+.modern-footer-simple::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -50%;             /* شروع حرکت از خارج فوتر در سمت چپ */
+    width: 50%;             /* عرض پرتو نور متمایز */
+    height: 3px;            /* ضخامت بوردر بالایی فوتر */
+    background: linear-gradient(90deg, 
+        transparent 0%, 
+        rgba(255, 179, 71, 0.7) 30%, 
+        #3af962 50%, 
+        rgba(255, 179, 71, 0.7) 70%, 
+        transparent 100%
+    );
+    animation: movingBorderLight 8s ease-in-out infinite alternate; /* استفاده از alternate برای ایجاد افکت رفت و برگشتی پیوسته */
+    z-index: 5;
+}
+
+@keyframes movingBorderLight {
+    0% {
+        left: -50%;        /* موقعیت شروع (چپ) */
+    }
+    100% {
+        left: 100%;        /* موقعیت پایان (راست) */
+    }
+}
+
+.footer-content-simple {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 25px;
+    max-width: 1000px;
+    margin: 0 auto;
+    direction: rtl;
+}
+
+.footer-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #373737;
+    padding: 8px 18px;
+    border-radius: 60px;
+    transition: all 0.3s ease;
+}
+
+.footer-item:hover {
+    background: #6a6a6a;
+    transform: translateY(-5px);
+}
+
+.footer-item i {
+    color: #ffb347;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+
+.footer-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    font-weight: bold;
+}
+
+.footer-text span {
+    color: #f0f0f0;
+    font-size: 0.95rem;
+    white-space: nowrap;
+}
+
+.footer-divider {
+    width: 2px;
+    height: 40px;
+    background: linear-gradient(to bottom, #ff0d0d, transparent);
+    margin: 0 5px;
+}
+
+
+
+
+/* ========================================================= */
+/* تنظیمات بوم سه‌بعدی پس‌زمینه داشبورد (Three.js) */
+#dashboard-bg-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -9999; /* مطمئن شو این لایه واقعاً در ته قرار دارد */
+    pointer-events: none;
+}
+
+/* این بخش بسیار مهم است: */
+body.dashboard-page, .container-fluid, .content-wrapper {
+    background: transparent !important; /* تمام لایه‌ها باید شفاف باشند */
+}
+
+/* Table row animation */
+@keyframes fadeInRow {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+#visitors-table tbody tr {
+    animation: fadeInRow 0.2s ease forwards;
+}
+
+#visitors-table tbody tr:nth-child(1) { animation-delay: 0.03s; }
+#visitors-table tbody tr:nth-child(2) { animation-delay: 0.06s; }
+#visitors-table tbody tr:nth-child(3) { animation-delay: 0.09s; }
+#visitors-table tbody tr:nth-child(4) { animation-delay: 0.12s; }
+#visitors-table tbody tr:nth-child(5) { animation-delay: 0.15s; }
+
+
+
+/* ============================================================
+   انیمیشن لوگوی هدر — ترکیب الف (درخشش آرام) + ب (معرفی و هاله چرخان)
+   ============================================================ */
+.logo-badge {
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    width: 100px;
+    height: 100px;
+    z-index: 101;
+    pointer-events: none;
+}
+
+/* تصویر نشان، جای دقیق خودش در هدر را حفظ می‌کند */
+.logo-badge .header-logo {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    margin: 0;
+    width: 100px;
+    height: 100px;
+    max-width: 100px;
+    object-fit: contain;
+    animation:
+        ncpLogoIntro 1.1s cubic-bezier(.2, .9, .2, 1) both,
+        ncpLogoBreath 5s ease-in-out 1.1s infinite;
+}
+
+/* جاروی نور روی نشان */
+.logo-badge .logo-shine {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(115deg, rgba(255,255,255,0) 32%, rgba(255,255,255,.92) 48%, rgba(255,255,255,0) 64%);
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    -webkit-mask-image: url('../img/logo.webp');
+    mask-image: url('../img/logo.webp');
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    animation: ncpLogoShine 4.6s ease-in-out 1.4s infinite;
+}
+
+/* هاله چرخان پشت نشان — بیضی هم‌اندازه خود نشان (تصویر حاشیه شفاف دارد) */
+.logo-badge .logo-halo {
+    position: absolute;
+    top: 12%;
+    bottom: 12%;
+    left: 12%;
+    right: 12%;
+    z-index: 1;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+        rgba(255,200,87,0) 0deg,
+        rgba(255,200,87,.85) 60deg,
+        rgba(0,212,255,.75) 140deg,
+        rgba(255,200,87,0) 220deg,
+        rgba(255,200,87,0) 360deg);
+    -webkit-mask: radial-gradient(circle, transparent 60%, #000 62%, #000 72%, transparent 74%);
+    mask: radial-gradient(circle, transparent 60%, #000 62%, #000 72%, transparent 74%);
+    animation: ncpLogoSpin 7s linear infinite;
+    opacity: .85;
+}
+
+@keyframes ncpLogoIntro {
+    0%   { transform: scale(.55) rotate(-18deg); opacity: 0; filter: blur(9px) brightness(2); }
+    100% { transform: scale(1) rotate(0); opacity: 1; filter: blur(0) brightness(1); }
+}
+@keyframes ncpLogoBreath {
+    0%, 100% { filter: drop-shadow(0 0 3px rgba(255,200,87,.4)) brightness(1); }
+    50%      { filter: drop-shadow(0 0 14px rgba(255,200,87,.85)) brightness(1.16); }
+}
+@keyframes ncpLogoShine {
+    0%        { background-position: 150% 0; }
+    55%, 100% { background-position: -50% 0; }
+}
+@keyframes ncpLogoSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .logo-badge .header-logo,
+    .logo-badge .logo-shine,
+    .logo-badge .logo-halo {
+        animation: none !important;
+    }
+    .logo-badge .logo-shine { display: none; }
+}

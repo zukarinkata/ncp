@@ -1,0 +1,15 @@
+# runtime / local state
+.harness/
+.codegraph/
+.mimocode/
+*.log
+*.tmp
+includes/local-config.php.tmp
+
+# credentials and licenses
+license.key
+includes/local-config.php
+
+# OS noise
+.DS_Store
+Thumbs.db
