@@ -86,7 +86,9 @@ if ($isCli) {
     if ($expectedToken === '' && is_file($tokenFile)) {
         $expectedToken = trim((string) @file_get_contents($tokenFile));
     }
-    $givenToken = (string) ($_GET['token'] ?? '');
+    // فرزند فرایندی که cron.php اجرا می‌کند، توکن را از محیط می‌گیرد.
+    // این متغیر فقط توسط فرایند والد ست می‌شود و قابل تنظیم از بیرون نیست.
+    $givenToken = (string) ($_GET['token'] ?? $_SERVER['NCP_BACKUP_RUN_TOKEN'] ?? $_ENV['NCP_BACKUP_RUN_TOKEN'] ?? '');
 
     if ($expectedToken === '') {
         http_response_code(403);
