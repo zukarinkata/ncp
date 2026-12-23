@@ -291,5 +291,118 @@ function audit_visitor_changes(mysqli $conn, int $visitorId, array $newValues, a
     }
 }
 
+// ============================================================
+// محدودیت تلاش ورود
+// ============================================================
+
+const NCP_LOGIN_MAX_ATTEMPTS = 5;      // تلاش ناموفق مجاز در پنجره
+const NCP_LOGIN_WINDOW_SECONDS = 60;   // پنجره ۱ دقیقه‌ای
+const NCP_LOGIN_LOCK_SECONDS = 60;     // مدت قفل پس از عبور از سقف
+
+function login_attempts_table(mysqli $conn): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    $conn->query(
+        "CREATE TABLE IF NOT EXISTS login_attempts (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(100) NOT NULL DEFAULT '',
+            ip VARCHAR(45) NOT NULL DEFAULT '',
+            attempted_at DATETIME NOT NULL,
+            successful TINYINT(1) NOT NULL DEFAULT 0,
+            INDEX idx_login_attempts_lookup (username, ip, attempted_at),
+            INDEX idx_login_attempts_time (attempted_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+    );
+}
+
+function login_client_ip(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return substr($ip, 0, 45);
+}
+
+/**
+ * آیا ورود برای این نام کاربری و IP مسدود است؟
+ * خروجی: ثانیه‌های باقی‌مانده قفل یا 0 اگر آزاد است.
+ */
+function login_lock_remaining(mysqli $conn, string $username): int
+{
+    login_attempts_table($conn);
+    $ip = login_client_ip();
+    $since = date('Y-m-d H:i:s', time() - NCP_LOGIN_LOCK_SECONDS);
+    $windowStart = date('Y-m-d H:i:s', time() - NCP_LOGIN_WINDOW_SECONDS);
+
+    $stmt = $conn->prepare(
+        "SELECT COUNT(*) AS fails, MAX(attempted_at) AS last_at
+         FROM login_attempts
+         WHERE username = ? AND ip = ? AND successful = 0 AND attempted_at >= ?"
+    );
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('sss', $username, $ip, $windowStart);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    $fails = (int) ($row['fails'] ?? 0);
+    if ($fails < NCP_LOGIN_MAX_ATTEMPTS) {
+        return 0;
+    }
+
+    $lastAt = strtotime((string) ($row['last_at'] ?? ''));
+    if ($lastAt === false) {
+        return 0;
+    }
+    $unlockAt = $lastAt + NCP_LOGIN_LOCK_SECONDS;
+    $remaining = $unlockAt - time();
+
+    return $remaining > 0 ? $remaining : 0;
+}
+
+/**
+ * ثبت یک تلاش ورود.
+ */
+function login_record_attempt(mysqli $conn, string $username, bool $successful): void
+{
+    login_attempts_table($conn);
+    $ip = login_client_ip();
+    $now = date('Y-m-d H:i:s');
+    $ok = $successful ? 1 : 0;
+
+    $stmt = $conn->prepare(
+        "INSERT INTO login_attempts (username, ip, attempted_at, successful) VALUES (?, ?, ?, ?)"
+    );
+    if (!$stmt) {
+        return;
+    }
+    $stmt->bind_param('sssi', $username, $ip, $now, $ok);
+    $stmt->execute();
+    $stmt->close();
+
+    // ورود موفق شمرده‌شدن‌های قبلی همین کاربر را پاک می‌کند
+    if ($successful) {
+        $del = $conn->prepare(
+            "DELETE FROM login_attempts
+             WHERE username = ? AND ip = ? AND successful = 0 AND attempted_at < ?"
+        );
+        if ($del) {
+            $before = date('Y-m-d H:i:s', time() - NCP_LOGIN_WINDOW_SECONDS);
+            $del->bind_param('sss', $username, $ip, $before);
+            $del->execute();
+            $del->close();
+        }
+    }
+
+    // پاک‌سازی رکوردهای کهنه تا جدول بی‌رویه بزرگ نشود
+    if (mt_rand(1, 20) === 1) {
+        $conn->query("DELETE FROM login_attempts WHERE attempted_at < '" . date('Y-m-d H:i:s', time() - 604800) . "'");
+    }
+}
+
 app_boot_session();
 date_default_timezone_set('Asia/Tehran');

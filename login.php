@@ -5,9 +5,21 @@ require_once 'config.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf_request();
     $username = trim($_POST['username'] ?? '');
+
+    // محدودیت تلاش: اگر تعداد تلاش‌های ناموفق از سقف گذشته باشد، ورود مسدود است
+    if ($username !== '') {
+        $lockRemaining = login_lock_remaining($conn, $username);
+        if ($lockRemaining > 0) {
+            $minutes = (int) ceil($lockRemaining / 60);
+            $error = 'تعداد تلاش‌های ناموفق زیاد است. لطفاً ' . $minutes . ' دقیقه دیگر دوباره تلاش کنید.';
+            $loginBlocked = true;
+        }
+    }
     $password = trim($_POST['password'] ?? '');
 
-    if (empty($username) || empty($password)) {
+    if (!empty($loginBlocked)) {
+        // پیام قفل از قبل تنظیم شده است
+    } elseif (empty($username) || empty($password)) {
         $error = 'نام کاربری و رمز عبور اجباری هستند.';
     } else {
         $stmt = $conn->prepare("SELECT id, username, password_hash, role FROM users WHERE username = ?");
@@ -20,14 +32,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_id'] = $row['id'];
                 $_SESSION['role'] = $row['role'];
                 $_SESSION['username'] = trim($row['username']);
+                login_record_attempt($conn, $username, true);
                 app_touch_activity(true);
                 session_regenerate_id(true);
                 header('Location: index.php');
                 exit();
             } else {
+                login_record_attempt($conn, $username, false);
                 $error = 'رمز عبور اشتباه است.';
             }
         } else {
+            login_record_attempt($conn, $username, false);
             $error = 'نام کاربری یافت نشد.';
         }
         $stmt->close();

@@ -205,6 +205,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             INDEX idx_audit_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 
+        $server->query("CREATE TABLE IF NOT EXISTS login_attempts (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(100) NOT NULL DEFAULT '',
+            ip VARCHAR(45) NOT NULL DEFAULT '',
+            attempted_at DATETIME NOT NULL,
+            successful TINYINT(1) NOT NULL DEFAULT 0,
+            INDEX idx_login_attempts_lookup (username, ip, attempted_at),
+            INDEX idx_login_attempts_time (attempted_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
         $server->query("ALTER TABLE visitors MODIFY payment_method VARCHAR(100) NOT NULL DEFAULT 'پرداخت نشده'");
         $server->query("UPDATE visitors SET payment_method = 'پرداخت نشده' WHERE payment_method IS NULL OR TRIM(payment_method) IN ('', 'هنوز پرداخت نشده', 'پرداخت نشده')");
 

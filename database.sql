@@ -138,5 +138,18 @@ SET @sql := IF(@x = 0, 'CREATE INDEX idx_phone_department_name ON phone_numbers_
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- ============================================================
+-- 5. تلاش‌های ورود (login_attempts) — محدودیت تلاش ناموفق
+-- ============================================================
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL DEFAULT '',
+    ip VARCHAR(45) NOT NULL DEFAULT '',
+    attempted_at DATETIME NOT NULL,
+    successful TINYINT(1) NOT NULL DEFAULT 0,
+    INDEX idx_login_attempts_lookup (username, ip, attempted_at),
+    INDEX idx_login_attempts_time (attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ============================================================
 -- پایان فایل
 -- ============================================================
