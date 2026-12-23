@@ -13,3 +13,13 @@ includes/local-config.php
 # OS noise
 .DS_Store
 Thumbs.db
+
+# زیرسیستم جدا (مخزن مستقل خودش را دارد)
+carwash/
+
+# فایل لایسنس غیرفعال‌شده
+license.disabled
+
+# نسخه‌های پشتیبان دیتابیس
+backups/
+scripts/backups/
