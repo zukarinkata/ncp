@@ -43,17 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function formatNotes(notes) {
-        if (!notes) return '';
-        let formatted = notes;
-        if (notes.includes('کارواش')) {
-            formatted = formatted.replace(/کارواش/g, '<span style="background: linear-gradient(135deg, #38a169, #48bb78); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; white-space: nowrap;">کارواش</span>');
-        }
-        if (notes.includes('کارواش انجام شد')) {
-            formatted = formatted.replace(/کارواش انجام شد/g, '<span style="background: linear-gradient(135deg, #718096, #a0aec0); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; white-space: nowrap;">کارواش انجام شد</span>');
-        }
-        return formatted;
-    }
+    // سازندهٔ ردیف مشترک در js/visitor-row.js نگهداری می‌شود
+    const formatNotes = (notes) => window.NCPVisitorRow.formatNotes(notes);
 
     async function loadVisitors() {
         try {
@@ -67,10 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (statEl) params.append('status', statEl.value);
             if (payEl) params.append('payment_method', payEl.value);
 
-            const cardNumFilter = document.getElementById('filter-card-number').value;
-            const searchVal = searchInput.value;
-            const startDate = startDateInput.value;
-            const endDate = endDateInput.value;
+            const cardNumEl = document.getElementById('filter-card-number');
+            const cardNumFilter = cardNumEl ? cardNumEl.value : '';
+            const searchVal = searchInput ? searchInput.value : '';
+            const startDate = startDateInput ? startDateInput.value : '';
+            const endDate = endDateInput ? endDateInput.value : '';
 
             if (cardNumFilter) params.append('card_number', cardNumFilter);
             if (searchVal) params.append('search', searchVal);
@@ -120,6 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Update pagination UI
             updatePagination(pagination);
+            window.NCPVisitorRow?.startLiveTimers?.();
 
         } catch (error) {
             visitorsTableBody.innerHTML = '<tr><td colspan="13" style="text-align: center; color: red; padding: 15px;">خطا در بارگذاری اطلاعات.</td></tr>';
@@ -158,39 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function appendVisitorRow(visitor, notebookNumber) {
-        const row = visitorsTableBody.insertRow();
-        const todayString = new Date().toISOString().split('T')[0];
-        if (visitor.entry_date < todayString && visitor.exit_time === null) {
-            row.classList.add('old-visitor-row');
-        }
-
-        row.dataset.id = visitor.id;
-        const displayIndex = notebookNumber ? notebookNumber : '-';
-
-        const cells = `
-            <td>${displayIndex}</td>
-            <td>${visitor.name}</td>
-            <td><span class="ltr-text">${visitor.phone || ''}</span></td>
-            <td>${visitor.car_info || ''}</td>
-            <td>${window.NCPPlateUtils?.formatIranianPlate?.(visitor.plate || '') || visitor.plate || ''}</td>
-            <td>${visitor.service_type}</td>
-            <td>${visitor.payment_method}</td>
-            <td>${visitor.paid_amount ? parseFloat(visitor.paid_amount).toLocaleString('fa-IR') + ' تومان' : '0 تومان'}</td>
-            <td>${visitor.card_number || ''}</td>
-            <td><span class="ltr-text text-muted">${typeof convertToJalaliDisplay !== 'undefined' ? convertToJalaliDisplay(visitor.entry_time) : visitor.entry_time}</span></td>
-            <td><span class="ltr-text text-muted">${visitor.exit_time ? (typeof convertToJalaliDisplay !== 'undefined' ? convertToJalaliDisplay(visitor.exit_time) : visitor.exit_time) : ''}</span></td>
-            <td>${formatNotes(visitor.notes)}</td>
-            <td class="action-buttons">
-                <button class="btn btn-edit" data-id="${visitor.id}" title="ویرایش"><i class="fas fa-edit"></i></button>
-                ${visitor.exit_time 
-                    ? `<button class="btn btn-cancel-exit" data-id="${visitor.id}" title="لغو خروج"><i class="fas fa-undo-alt"></i></button>`
-                    : `<button class="btn btn-exit" data-id="${visitor.id}" title="ثبت خروج"><i class="fas fa-sign-out-alt"></i></button>`
-                }
-                <button class="btn btn-history" data-plate="${visitor.plate || ''}" title="تاریخچه مراجعات این پلاک"><i class="fas fa-history"></i></button>
-                <button class="btn btn-delete" data-id="${visitor.id}" title="حذف"><i class="fas fa-trash"></i></button>
-            </td>
-        `;
-        row.innerHTML = cells;
+        visitorsTableBody.appendChild(window.NCPVisitorRow.createVisitorRow(visitor, notebookNumber));
     }
 
     visitorsTableBody.addEventListener('click', async (e) => {
@@ -219,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const editCarwashToggle = document.getElementById('edit-carwash_toggle');
                 if (editCarwashToggle) {
-                    editCarwashToggle.checked = visitor.notes && visitor.notes.includes('کارواش');
+                    editCarwashToggle.checked = (visitor.carwash_status === 'pending');
                 }
 
                 function toDatetimeLocal(dt) {
@@ -375,7 +336,8 @@ document.addEventListener('DOMContentLoaded', () => {
         radio.addEventListener('change', applyFiltersAndSearch);
     });
 
-    document.getElementById('filter-card-number').addEventListener('input', applyFiltersAndSearch);
+    const cardNumberFilterListenerEl = document.getElementById('filter-card-number');
+    if (cardNumberFilterListenerEl) cardNumberFilterListenerEl.addEventListener('input', applyFiltersAndSearch);
     searchInput.addEventListener('input', applyFiltersAndSearch);
     startDateInput.addEventListener('change', applyFiltersAndSearch);
     endDateInput.addEventListener('change', applyFiltersAndSearch);
@@ -493,13 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!formData.get('exit_time')) formData.set('exit_time', '');
 
             const editCarwashToggle = document.getElementById('edit-carwash_toggle');
-            if (editCarwashToggle && editCarwashToggle.checked) {
-                const currentNotes = formData.get('notes') || '';
-                const carwashNote = 'کارواش';
-                if (!currentNotes.includes(carwashNote)) {
-                    formData.set('notes', currentNotes ? currentNotes + ' | ' + carwashNote : carwashNote);
-                }
-            }
+            formData.set('carwash_toggle', editCarwashToggle && editCarwashToggle.checked ? '1' : '0');
 
             try {
                 const response = await fetch('api.php', { method: 'POST', body: formData });

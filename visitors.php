@@ -653,7 +653,6 @@ $conn->close();
 </script>
 
 <script src="js/notyf.min.js" defer></script>
-<script src="js/utils.js" defer></script>
 <script src="js/menu.js" defer></script>
 <script src="js/visitors.js?v=<?php echo get_auto_version('js/visitors.js'); ?>" defer></script>
 

@@ -931,7 +931,10 @@ button:active,
 /* جدول */
 /* ========================================= */
 .table-container {
-    overflow-x: auto;
+    /* مهم: overflow غیر visible این ظرف را به scroll container تبدیل می‌کند و
+       position: sticky روی thead بی‌اثر می‌شود. اسکرول افقی به سطح صفحه سپرده می‌شود
+       تا هدر جدول هنگام اسکرول عمودی بالای صفحه بچسبد. */
+    overflow: visible;
     border-radius: 8px;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
     background: var(--card-bg);

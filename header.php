@@ -10,6 +10,7 @@
 <script src="js/plate-utils.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/plate-utils.js') : time(); ?>" defer></script>
 <script src="js/menu.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/menu.js') : time(); ?>" defer></script>
 <script src="js/jalali-date-picker.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/jalali-date-picker.js') : time(); ?>" defer></script>
+<script src="js/visitor-row.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/visitor-row.js') : time(); ?>" defer></script>
 <script src="js/script.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/script.js') : time(); ?>" defer></script>
 <script src="js/phone_numbers.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/phone_numbers.js') : time(); ?>" defer></script>
 <script src="js/search.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/search.js') : time(); ?>" defer></script>

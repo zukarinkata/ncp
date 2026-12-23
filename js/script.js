@@ -110,6 +110,18 @@ function initMainPage() {
     }
     setEntryTimeDefault();
 
+    // دکمه «الان»: ساعت ورود را صریحاً روی زمان فعلی می‌گذارد
+    const entryTimeNowBtn = document.getElementById('entry-time-now-btn');
+    if (entryTimeNowBtn) {
+        entryTimeNowBtn.addEventListener('click', () => {
+            setEntryTimeDefault();
+            if (window.JDP) JDP.setValue(exitTimeInput, JDP.getValue(exitTimeInput));
+            if (typeof Notyf !== 'undefined') {
+                new Notyf({duration: 2500, position: {x: 'left', y: 'bottom'}}).success('ساعت ورود روی زمان فعلی تنظیم شد');
+            }
+        });
+    }
+
     // === پر شدن خودکار ساعت خروج با زمان لحظه‌ای لمس/کلیک ===
     // مقدار realtime فقط وقتی نوشته می‌شود که کاربر در همین فرم دستی تغییرش نداده باشد
     // و آن را از لیست (حالت ویرایش) نگرفته باشد؛ یعنی مقدار دستی همیشه حفظ می‌شود.
@@ -260,14 +272,8 @@ function initMainPage() {
             formData.set('exit_time', '');
         }
 
-        // Handle carwash toggle - append to notes
-        if (carwashToggle && carwashToggle.checked) {
-            const currentNotes = formData.get('notes') || '';
-            const carwashNote = 'کارواش';
-            if (!currentNotes.includes(carwashNote)) {
-                formData.set('notes', currentNotes ? currentNotes + ' | ' + carwashNote : carwashNote);
-            }
-        }
+        // وضعیت کارواش به صورت فیلد صریح ارسال می‌شود؛ نسخه‌های قدیمی هنوز به یادداشت نگاه می‌کنند
+        formData.set('carwash_toggle', carwashToggle && carwashToggle.checked ? '1' : '0');
 
         try {
             const response = await fetch('index.php', { method: 'POST', body: addCsrfToken(formData) });
@@ -310,6 +316,54 @@ function initMainPage() {
         if (carwashToggle) carwashToggle.checked = false;
         userInteractedWithFields = false;
     }
+
+    // === کارت‌های اشغال ===
+    async function loadOccupiedCards() {
+        const list = document.getElementById('occupied-cards-list');
+        const countEl = document.getElementById('occupied-cards-count');
+        if (!list) return;
+        try {
+            const response = await fetch('index.php?action=fetch_occupied_cards');
+            const data = await response.json();
+            const cards = data.cards || [];
+            if (countEl) {
+                countEl.textContent = String(cards.length);
+                countEl.parentElement.style.display = cards.length ? '' : 'none';
+            }
+            if (!cards.length) {
+                list.innerHTML = '<div style="color:var(--text-muted);">همه کارت‌ها آزاد هستند.</div>';
+                return;
+            }
+            list.innerHTML = cards.map(card => {
+                const since = window.NCPVisitorRow
+                    ? (typeof convertToJalaliDisplay !== 'undefined' ? convertToJalaliDisplay(card.entry_time) : card.entry_time)
+                    : card.entry_time;
+                return `<div style="display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid var(--border); border-radius:8px;">
+                    <span><strong dir="ltr">${escapeHTML(card.card_number)}</strong></span>
+                    <span>${escapeHTML(card.name || '')}</span>
+                    <span>${window.NCPPlateUtils?.formatIranianPlate?.(card.plate || '') || escapeHTML(card.plate || '')}</span>
+                    <span class="ltr-text text-muted">${since}</span>
+                </div>`;
+            }).join('');
+        } catch (error) {
+            console.error('Error loading occupied cards:', error);
+        }
+    }
+
+    const occupiedBtn = document.getElementById('occupied-cards-btn');
+    const occupiedPanel = document.getElementById('occupied-cards-panel');
+    if (occupiedBtn && occupiedPanel) {
+        occupiedBtn.addEventListener('click', () => {
+            const isOpen = occupiedPanel.style.display !== 'none';
+            occupiedPanel.style.display = isOpen ? 'none' : 'block';
+            if (!isOpen) loadOccupiedCards();
+        });
+    }
+    const occupiedClose = document.getElementById('occupied-cards-close');
+    if (occupiedClose && occupiedPanel) {
+        occupiedClose.addEventListener('click', () => { occupiedPanel.style.display = 'none'; });
+    }
+    loadOccupiedCards();
 
     // === Carwash Alerts System ===
     function refreshCarwashAlerts() {
@@ -572,18 +626,9 @@ function initMainPage() {
         }
     });
 
-    function formatNotes(notes) {
-        if (!notes) return '';
-        // Highlight carwash related text
-        let formatted = notes;
-        if (notes.includes('کارواش انجام شد')) {
-            formatted = formatted.replace(/کارواش انجام شد/g, '<span style="background: linear-gradient(135deg, #718096, #a0aec0); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; white-space: nowrap;">کارواش انجام شد</span>');
-        }
-        if (notes.includes('کارواش')) {
-            formatted = formatted.replace(/کارواش/g, '<span style="background: linear-gradient(135deg, #38a169, #48bb78); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; white-space: nowrap;">کارواش</span>');
-        }
-        return formatted;
-    }
+    // سازندهٔ ردیف مشترک در js/visitor-row.js نگهداری می‌شود
+    const buildVisitorRow = (visitor, notebookNumber) => window.NCPVisitorRow.buildVisitorRow(visitor, notebookNumber);
+    const formatNotes = (notes) => window.NCPVisitorRow.formatNotes(notes);
 
     async function loadVisitors() {
         try {
@@ -597,10 +642,11 @@ function initMainPage() {
             if (statEl) params.append('status', statEl.value);
             if (payEl) params.append('payment_method', payEl.value);
 
-            const cardNumFilter = document.getElementById('filter-card-number').value;
-            const searchVal = searchInput.value;
-            const startDate = window.JDP ? JDP.getValue(startDateInput) : startDateInput.value;
-            const endDate = window.JDP ? JDP.getValue(endDateInput) : endDateInput.value;
+            const cardNumEl = document.getElementById('filter-card-number');
+            const cardNumFilter = cardNumEl ? cardNumEl.value : '';
+            const searchVal = searchInput ? searchInput.value : '';
+            const startDate = startDateInput ? (window.JDP ? JDP.getValue(startDateInput) : startDateInput.value) : '';
+            const endDate = endDateInput ? (window.JDP ? JDP.getValue(endDateInput) : endDateInput.value) : '';
 
             if (cardNumFilter) params.append('card_number', cardNumFilter);
             if (searchVal) params.append('search', searchVal);
@@ -634,6 +680,7 @@ function initMainPage() {
             }
 
             visitorsTableBody.innerHTML = html;
+            window.NCPVisitorRow?.startLiveTimers?.();
             updatePagination(data.pagination || {});
         } catch (error) {
             visitorsTableBody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:red;padding:15px;">خطا در بارگذاری اطلاعات.</td></tr>';
@@ -662,50 +709,8 @@ function initMainPage() {
         if (pageSizeSelect) pageSizeSelect.value = per_page;
     }
 
-    function buildVisitorRow(visitor, notebookNumber) {
-        const todayString = new Date().toISOString().split('T')[0];
-        const isOld = visitor.entry_date < todayString && visitor.exit_time === null;
-        const rowClass = isOld ? ' class="old-visitor-row"' : '';
-        const displayIndex = notebookNumber || '-';
-        const jalali = typeof convertToJalaliDisplay !== 'undefined' ? convertToJalaliDisplay : s => s;
-
-        const visitorId = Number.parseInt(visitor.id, 10) || 0;
-        const plate = visitor.plate || '';
-
-        return `<tr${rowClass} data-id="${visitorId}">
-            <td>${displayIndex}</td>
-            <td>${escapeHTML(visitor.name)}</td>
-            <td><span class="ltr-text">${escapeHTML(visitor.phone || '')}</span></td>
-            <td>${escapeHTML(visitor.car_info || '')}</td>
-            <td>${window.NCPPlateUtils?.formatIranianPlate?.(visitor.plate || '') || escapeHTML(visitor.plate || '')}</td>
-            <td>${escapeHTML(visitor.service_type)}</td>
-            <td>${escapeHTML(visitor.payment_method)}</td>
-            <td>${visitor.paid_amount ? parseFloat(visitor.paid_amount).toLocaleString('fa-IR') + ' تومان' : '0 تومان'}</td>
-            <td>${escapeHTML(visitor.card_number || '')}</td>
-            <td><span class="ltr-text text-muted">${jalali(visitor.entry_time)}</span></td>
-            <td><span class="ltr-text text-muted">${visitor.exit_time ? jalali(visitor.exit_time) : ''}</span></td>
-            <td>${formatNotes(escapeHTML(visitor.notes || ''))}</td>
-            <td class="action-buttons">
-                <button class="btn btn-edit" data-id="${visitorId}" title="ویرایش"><i class="fas fa-edit"></i></button>
-                ${visitor.exit_time 
-                    ? `<button class="btn btn-cancel-exit" data-id="${visitorId}" title="لغو خروج"><i class="fas fa-undo-alt"></i></button>`
-                    : `<button class="btn btn-exit" data-id="${visitorId}" title="ثبت خروج"><i class="fas fa-sign-out-alt"></i></button>`
-                }
-                <button class="btn btn-history" data-plate="${escapeHTML(plate)}" title="تاریخچه مراجعات این پلاک"><i class="fas fa-history"></i></button>
-                <button class="btn btn-delete" data-id="${visitorId}" title="حذف"><i class="fas fa-trash"></i></button>
-            </td>
-        </tr>`;
-    }
-
     function appendVisitorRow(visitor, notebookNumber) {
-        const tr = document.createElement('tr');
-        tr.innerHTML = buildVisitorRow(visitor, notebookNumber).replace(/^<tr[^>]*>|<\/tr>$/g, '');
-        const todayString = new Date().toISOString().split('T')[0];
-        if (visitor.entry_date < todayString && visitor.exit_time === null) {
-            tr.classList.add('old-visitor-row');
-        }
-        tr.dataset.id = visitor.id;
-        visitorsTableBody.appendChild(tr);
+        visitorsTableBody.appendChild(window.NCPVisitorRow.createVisitorRow(visitor, notebookNumber));
     }
 
     // بارگذاری اطلاعات یک مراجعه‌کننده در فرم (برای ویرایش یا انتخاب تاریخ/ساعت خروج)
@@ -922,7 +927,8 @@ function initMainPage() {
         radio.addEventListener('change', applyFiltersAndSearch);
     });
 
-    document.getElementById('filter-card-number').addEventListener('input', applyFiltersAndSearch);
+    const cardNumberFilterEl = document.getElementById('filter-card-number');
+    if (cardNumberFilterEl) cardNumberFilterEl.addEventListener('input', applyFiltersAndSearch);
     searchInput.addEventListener('input', applyFiltersAndSearch);
     startDateInput.addEventListener('change', applyFiltersAndSearch);
     endDateInput.addEventListener('change', applyFiltersAndSearch);
@@ -1035,6 +1041,17 @@ function initMainPage() {
             formData.append('start_date', startDate);
             formData.append('end_date', endDate);
 
+            // همان فیلترهای فعال صفحه، تا خروجی با جدول یکی باشد
+            const activeService = document.querySelector('input[name="filter_service_type"]:checked');
+            const activeStatus = document.querySelector('input[name="filter_status"]:checked');
+            const activePayment = document.querySelector('input[name="filter_payment_method"]:checked');
+            if (activeService && activeService.value) formData.append('service_type', activeService.value);
+            if (activeStatus && activeStatus.value) formData.append('status', activeStatus.value);
+            if (activePayment && activePayment.value) formData.append('payment_method', activePayment.value);
+            if (searchInput && searchInput.value.trim()) formData.append('search', searchInput.value.trim());
+            const exportCardFilter = document.getElementById('filter-card-number');
+            if (exportCardFilter && exportCardFilter.value.trim()) formData.append('card_number', exportCardFilter.value.trim());
+
             const response = await fetch('index.php', { method: 'POST', body: addCsrfToken(formData) });
             const contentType = response.headers.get("content-type");
             
@@ -1090,6 +1107,7 @@ function initMainPage() {
             html = '<tr><td colspan="13" style="text-align:center;padding:15px;">موردی یافت نشد.</td></tr>';
         }
         visitorsTableBody.innerHTML = html;
+        window.NCPVisitorRow?.startLiveTimers?.();
     }
     function resetFiltersState() {
         document.querySelectorAll('input[name="filter_service_type"]').forEach(radio => {

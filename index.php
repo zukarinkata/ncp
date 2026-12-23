@@ -117,7 +117,12 @@ $conn->close();
                 </div>
                 <div class="form-group">
                     <label for="entry_time"><i class="fas fa-sign-in-alt"></i> ساعت ورود: <span class="required">*</span></label>
-                    <input type="datetime-local" id="entry_time" name="entry_time" required>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="datetime-local" id="entry_time" name="entry_time" required style="flex:1;">
+                        <button type="button" class="Btn" id="entry-time-now-btn" title="گذاشتن زمان فعلی" style="padding:8px 12px; white-space:nowrap;">
+                            <i class="fas fa-clock"></i> الان
+                        </button>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="exit_time"><i class="fas fa-sign-out-alt"></i> ساعت خروج:</label>
@@ -221,6 +226,18 @@ $conn->close();
                 <span>هشدار کارواش</span>
                 <span id="carwash-badge-count" class="carwash-badge-count">0</span>
             </button>
+            <button id="occupied-cards-btn" type="button" class="carwash-alert-badge" style="background:#2c5282;">
+                <i class="fas fa-id-card"></i>
+                <span>کارت‌های اشغال</span>
+                <span id="occupied-cards-count" class="carwash-badge-count">0</span>
+            </button>
+        </div>
+        <div id="occupied-cards-panel" style="display:none; margin: 12px 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <strong><i class="fas fa-id-card"></i> کارت‌های در اختیار مراجعین</strong>
+                <button type="button" id="occupied-cards-close" class="Btn" style="padding:6px 12px;">بستن</button>
+            </div>
+            <div id="occupied-cards-list" style="display:grid; gap:8px;"></div>
         </div>
         <div class="table-container">
             <table id="visitors-table">
