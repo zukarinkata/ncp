@@ -13,31 +13,41 @@
  * پیشنهاد زمان‌بندی: هر شب ساعت ۲ بامداد (Windows Task Scheduler یا cron).
  */
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit("این اسکریپت فقط از خط فرمان اجرا می‌شود.\n");
-}
-
 require_once __DIR__ . '/../includes/app.php';
 
-// ---------- پارامترهای خط فرمان ----------
-$options = getopt('', ['keep::', 'dir::', 'quiet']);
+// ---------- پارامترها ----------
+// از خط فرمان با getopt و از مرورگر با query string خوانده می‌شوند.
+$isCli = PHP_SAPI === 'cli';
+$options = $isCli ? getopt('', ['keep::', 'dir::', 'quiet']) : $_GET;
 $keep = isset($options['keep']) ? max(1, (int) $options['keep']) : 30;
-$backupDir = isset($options['dir'])
+$backupDir = isset($options['dir']) && $isCli
     ? rtrim((string) $options['dir'], '/\\')
     : dirname(__DIR__) . '/backups';
-$quiet = isset($options['quiet']);
+$quiet = !$isCli || isset($options['quiet']);
 
+/**
+ * نوشتن روی خروجی استاندارد.
+ * در SAPI وب ثابت STDOUT وجود ندارد؛ همان echo کار می‌کند.
+ */
 function backup_say(string $line, bool $quiet = false): void
 {
     if (!$quiet) {
-        fwrite(STDOUT, $line . PHP_EOL);
+        echo $line . PHP_EOL;
     }
 }
 
+/**
+ * نوشتن خطا و خروج با کد ناموفق.
+ * در SAPI وب ثابت STDERR وجود ندارد؛ اگر جریان خطا در دسترس نبود به خروجی عادی می‌رود.
+ */
 function backup_fail(string $line): void
 {
-    fwrite(STDERR, $line . PHP_EOL);
+    $stream = defined('STDERR') ? STDERR : (PHP_SAPI === 'cli' ? fopen('php://stderr', 'w') : null);
+    if ($stream !== null && is_resource($stream)) {
+        fwrite($stream, $line . PHP_EOL);
+    } else {
+        echo $line . PHP_EOL;
+    }
     exit(1);
 }
 
@@ -49,15 +59,81 @@ if (!is_writable($backupDir)) {
     backup_fail("پوشه پشتیبان قابل نوشتن نیست: {$backupDir}");
 }
 
-// ---------- قفل ضد اجرای هم‌زمان ----------
-$lockFile = $backupDir . '/.backup.lock';
-$lockHandle = @fopen($lockFile, 'c');
-if ($lockHandle === false) {
-    backup_fail("ساخت فایل قفل ممکن نشد: {$lockFile}");
+// ---------- مجوز اجرا ----------
+// خط فرمان بدون قید آزاد است. اجرای وب فقط با توکن معتبر، نه با آدرس ساده.
+$tokenFile = $backupDir . '/.backup-token';
+
+if (!$isCli) {
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
 }
-if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
-    fclose($lockHandle);
-    backup_fail('پشتیبان‌گیری دیگری در حال اجراست. خروج.');
+
+if ($isCli) {
+    // در اولین اجرای خط فرمان توکن ساخته می‌شود تا اجرای وب هم ممکن باشد
+    if (!is_file($tokenFile)) {
+        $generated = bin2hex(random_bytes(32));
+        if (@file_put_contents($tokenFile, $generated . "\n") !== false) {
+            @chmod($tokenFile, 0600);
+            backup_say('', $quiet);
+            backup_say('توکن اجرای وب ساخته شد. برای اجرا از مرورگر:', $quiet);
+            backup_say('  scripts/backup.php?token=' . $generated, $quiet);
+            backup_say('این توکن فقط یک بار نمایش داده می‌شود و در ' . $tokenFile . ' نگهداری می‌شود.', $quiet);
+            backup_say('', $quiet);
+        }
+    }
+} else {
+    $expectedToken = trim((string) getenv('NCP_BACKUP_TOKEN'));
+    if ($expectedToken === '' && is_file($tokenFile)) {
+        $expectedToken = trim((string) @file_get_contents($tokenFile));
+    }
+    $givenToken = (string) ($_GET['token'] ?? '');
+
+    if ($expectedToken === '') {
+        http_response_code(403);
+        backup_fail('ابتدا یک بار اسکریپت را از خط فرمان اجرا کنید تا توکن ساخته شود.');
+    }
+    if (!hash_equals($expectedToken, $givenToken)) {
+        http_response_code(403);
+        backup_fail('توکن نامعتبر است.');
+    }
+}
+
+// ---------- قفل ضد اجرای هم‌زمان ----------
+// برخی فایل‌سیستم‌ها (مثل حافظه اشتراکی اندروید) flock را پشتیبانی نمی‌کنند.
+// پس اول روی فایل‌سیستم واقعی تلاش می‌کنیم و در صورت نبود پشتیبانی،
+// از قفل مبتنی بر PID و عمر فایل استفاده می‌کنیم.
+$lockKey = 'ncp-backup-' . md5($backupDir);
+$lockHandle = null;
+$lockFallbackFile = $backupDir . '/.backup.lock';
+$lockFallbackMaxAge = 1800; // ۳۰ دقیقه
+
+$tempLockFile = rtrim(sys_get_temp_dir(), '/\\') . '/' . $lockKey . '.lock';
+$tempHandle = @fopen($tempLockFile, 'c');
+if ($tempHandle !== false && @flock($tempHandle, LOCK_EX | LOCK_NB)) {
+    $lockHandle = $tempHandle;
+} else {
+    if ($tempHandle !== false) {
+        fclose($tempHandle);
+    }
+
+    // قفل جایگزین: اگر فایل قفل موجود و تازه بود و پروسه زنده داشت، خروج
+    if (is_file($lockFallbackFile)) {
+        $age = time() - (int) @filemtime($lockFallbackFile);
+        $ownerPid = (int) trim((string) @file_get_contents($lockFallbackFile));
+        $ownerAlive = false;
+
+        if ($ownerPid > 0 && is_dir('/proc/' . $ownerPid)) {
+            $ownerAlive = true;
+        }
+
+        if ($age < $lockFallbackMaxAge && $ownerAlive) {
+            backup_fail('پشتیبان‌گیری دیگری در حال اجراست (PID ' . $ownerPid . '). خروج.');
+        }
+    }
+
+    if (@file_put_contents($lockFallbackFile, (string) getmypid()) === false) {
+        backup_fail("ساخت فایل قفل ممکن نشد: {$lockFallbackFile}");
+    }
 }
 
 // ---------- اتصال ----------
@@ -209,9 +285,15 @@ foreach (array_slice($files, $keep) as $old) {
     }
 }
 
+// ---------- آزادسازی قفل ----------
+if ($lockHandle !== null) {
+    @flock($lockHandle, LOCK_UN);
+    @fclose($lockHandle);
+} else {
+    @unlink($lockFallbackFile);
+}
+
 // ---------- گزارش ----------
-flock($lockHandle, LOCK_UN);
-fclose($lockHandle);
 
 backup_say('', $quiet);
 backup_say('پشتیبان‌گیری کامل شد.', $quiet);
@@ -225,7 +307,8 @@ if ($removed > 0) {
 }
 
 if ($failedTables !== []) {
-    fwrite(STDERR, 'هشدار: این جدول‌ها کامل خوانده نشدند: ' . implode(', ', $failedTables) . PHP_EOL);
+    $warn = 'هشدار: این جدول‌ها کامل خوانده نشدند: ' . implode(', ', $failedTables);
+    echo $warn . PHP_EOL;
     exit(2);
 }
 
