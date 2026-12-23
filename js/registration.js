@@ -54,7 +54,9 @@ document.addEventListener('DOMContentLoaded', () => {
     toggleCardNumberField();
 
     function setEntryTimeDefault() {
-        entryTimeInput.value = formatDateTimeLocal(new Date());
+        const now = formatDateTimeLocal(new Date());
+        if (window.JDP) JDP.setValue(entryTimeInput, now);
+        else entryTimeInput.value = now;
     }
     setEntryTimeDefault();
 
@@ -143,7 +145,12 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         const visitorIdField = document.getElementById('visitor-id');
         if (!visitorIdField.value) {
-            entryTimeInput.value = formatDateTimeLocal(new Date());
+            // ثبت رکورد جدید: اگر کاربر ساعت ورود را دستی تغییر نداده باشد،
+            // همان لحظه فشردن دکمه ثبت به‌عنوان زمان ورود ثبت می‌شود.
+            const entryIsManual = entryTimeInput.dataset.jdpManual === '1';
+            if (!entryIsManual) {
+                setEntryTimeDefault();
+            }
         }
 
         const phoneNumber = phoneInput.value.trim();

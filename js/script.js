@@ -228,9 +228,13 @@ function initMainPage() {
             return;
         }
 
-        if (!visitorIdField.value) { 
-            if (window.JDP) JDP.setValue(entryTimeInput, formatDateTimeLocal(new Date()));
-            else entryTimeInput.value = formatDateTimeLocal(new Date());
+        if (!visitorIdField.value) {
+            // ثبت رکورد جدید: اگر کاربر ساعت ورود را دستی تغییر نداده باشد،
+            // همان لحظه فشردن دکمه ثبت به‌عنوان زمان ورود ثبت می‌شود.
+            const entryIsManual = entryTimeInput.dataset.jdpManual === '1';
+            if (!entryIsManual) {
+                setEntryTimeDefault();
+            }
         }
 
         const phoneNumber = phoneInput.value.trim();

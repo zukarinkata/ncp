@@ -71,6 +71,8 @@ body {
     font-size: 15px;
     overflow-x: auto;
     background: #0a0a1a;
+    /* فقط دسکتاپ: چیدمان هرگز باریک‌تر از عرض پایه نمی‌شود */
+    min-width: 1200px;
 }
 
 .container {
@@ -78,6 +80,8 @@ body {
     border-radius: 10px;
     margin: 20px auto;
     padding: 5px;
+    /* فقط دسکتاپ: عرض قالب ثابت می‌ماند و صفحه‌های کوچک اسکرول افقی می‌دهند */
+    min-width: 1200px;
 }
 
 /* ========================================= */
