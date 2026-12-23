@@ -25,6 +25,7 @@ cleanup() {
 trap cleanup EXIT
 
 say()  { printf '%s\n' "$*"; }
+
 pass() { printf '  ok   %s\n' "$*"; }
 fail() { printf '  FAIL %s\n' "$*"; FAILED=$((FAILED + 1)); }
 
@@ -65,13 +66,16 @@ if [ -n "$PASS" ]; then
     token=$(curl -s -c "$COOKIE_JAR" -b "$COOKIE_JAR" "$BASE_URL/login.php" \
         | grep -o 'name="csrf_token" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')
 
-    login_result=$(curl -s -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+    # -L لازم است: ورود موفق با 302 به index.php پاسخ می‌دهد و بدنه خالی دارد.
+    login_code=$(curl -sL -o /dev/null -w '%{http_code}' -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
         -d "username=${USER_NAME}" -d "password=${PASS}" -d "csrf_token=${token}" \
         "$BASE_URL/login.php")
-    case "$login_result" in
-        *"index.php"*|*"داشبورد"*|*"مراجعین"*) pass "login with ${USER_NAME} succeeded" ;;
-        *) fail "login with ${USER_NAME} did not succeed" ;;
-    esac
+    login_page=$(curl -s -b "$COOKIE_JAR" "$BASE_URL/index.php")
+    if [ "$login_code" = "200" ] && printf '%s' "$login_page" | grep -q 'visitor-form'; then
+        pass "login with ${USER_NAME} succeeded"
+    else
+        fail "login with ${USER_NAME} did not succeed (last status ${login_code})"
+    fi
 
     fetch=$(curl -s -b "$COOKIE_JAR" "$BASE_URL/index.php?action=fetch_visitors&page=1&per_page=5")
     case "$fetch" in
@@ -86,19 +90,21 @@ if [ -n "$PASS" ]; then
     esac
 
     # خروج قبل از ورود باید رد شود
-    reject=$(curl -s -b "$COOKIE_JAR" \
+    reject_raw=$(curl -s -b "$COOKIE_JAR" \
         -d 'action=save_visitor' -d 'name=smoke-test' \
         -d 'entry_time=2030-01-01T12:00' -d 'exit_time=2030-01-01T10:00' \
         -d "csrf_token=${token}" "$BASE_URL/index.php")
+    reject="$reject_raw"
     case "$reject" in
         *"قبل از زمان ورود"*) pass "exit before entry is rejected" ;;
         *) fail "exit-before-entry was not rejected (got: ${reject:0:120})" ;;
     esac
 
     # مبلغ منفی باید رد شود
-    negative=$(curl -s -b "$COOKIE_JAR" \
+    negative_raw=$(curl -s -b "$COOKIE_JAR" \
         -d 'action=save_visitor' -d 'name=smoke-test' -d 'paid_amount=-500' \
         -d 'entry_time=2030-01-01T12:00' -d "csrf_token=${token}" "$BASE_URL/index.php")
+    negative="$negative_raw"
     case "$negative" in
         *"منفی"*) pass "negative paid_amount is rejected" ;;
         *) fail "negative paid_amount was not rejected (got: ${negative:0:120})" ;;

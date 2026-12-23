@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 || $notesCheck !== ''
                 || $paidCheck > 0;
             if (!$hasData) {
-                echo json_encode(['status' => 'error', 'message' => 'اطلاعات مراجعه‌کننده خالی است. حداقل یکی از فیلدها را وارد کنید.']);
+                echo json_encode(['status' => 'error', 'message' => 'اطلاعات مراجعه‌کننده خالی است. حداقل یکی از فیلدها را وارد کنید.'], JSON_UNESCAPED_UNICODE);
                 exit();
             }
         }
@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $payment_method = app_normalize_payment_method($_POST['payment_method'] ?? NCP_DEFAULT_PAYMENT_METHOD);
         $paid_amount = isset($_POST['paid_amount']) ? floatval($_POST['paid_amount']) : 0;
         if ($paid_amount < 0) {
-            echo json_encode(['status' => 'error', 'message' => 'مبلغ پرداخت‌شده نمی‌تواند منفی باشد.']);
+            echo json_encode(['status' => 'error', 'message' => 'مبلغ پرداخت‌شده نمی‌تواند منفی باشد.'], JSON_UNESCAPED_UNICODE);
             exit();
         }
         $notes = trim($_POST['notes'] ?? '');
@@ -64,12 +64,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $entry_time = trim($_POST['entry_time'] ?? '');
         if (empty($entry_time)) {
-            echo json_encode(['status' => 'error', 'message' => 'ساعت ورود اجباری است.']);
+            echo json_encode(['status' => 'error', 'message' => 'ساعت ورود اجباری است.'], JSON_UNESCAPED_UNICODE);
             exit();
         }
         $entryTimestamp = strtotime($entry_time);
         if ($entryTimestamp === false) {
-            echo json_encode(['status' => 'error', 'message' => 'زمان ورود معتبر نیست.']);
+            echo json_encode(['status' => 'error', 'message' => 'زمان ورود معتبر نیست.'], JSON_UNESCAPED_UNICODE);
             exit();
         }
         $entry_date = date('Y-m-d', $entryTimestamp);
@@ -77,12 +77,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_POST['exit_time']) && !empty($_POST['exit_time'])) {
             $exit_time = trim($_POST['exit_time']);
             if (strtotime($exit_time) === false) {
-                echo json_encode(['status' => 'error', 'message' => 'زمان خروج معتبر نیست.']);
+                echo json_encode(['status' => 'error', 'message' => 'زمان خروج معتبر نیست.'], JSON_UNESCAPED_UNICODE);
                 exit();
             }
             $exitTimestamp = strtotime($exit_time);
             if ($exitTimestamp < $entryTimestamp) {
-                echo json_encode(['status' => 'error', 'message' => 'زمان خروج نمی‌تواند قبل از زمان ورود باشد.']);
+                echo json_encode(['status' => 'error', 'message' => 'زمان خروج نمی‌تواند قبل از زمان ورود باشد.'], JSON_UNESCAPED_UNICODE);
                 exit();
             }
             $exit_time = date('Y-m-d H:i:s', $exitTimestamp);
@@ -109,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $checkResult = $checkStmt->get_result();
                 if ($checkResult->num_rows > 0) {
                     $conn->rollback();
-                    echo json_encode(['status' => 'error', 'message' => 'این شماره کارت در حال حاضر به مراجعه‌کننده دیگری اختصاص داده شده است.']);
+                    echo json_encode(['status' => 'error', 'message' => 'این شماره کارت در حال حاضر به مراجعه‌کننده دیگری اختصاص داده شده است.'], JSON_UNESCAPED_UNICODE);
                     exit();
                 }
                 $checkStmt->close();
@@ -160,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ], $audit_fields);
                 }
                 $conn->commit();
-                echo json_encode(['status' => 'success', 'message' => 'اطلاعات با موفقیت ذخیره شد.']);
+                echo json_encode(['status' => 'success', 'message' => 'اطلاعات با موفقیت ذخیره شد.'], JSON_UNESCAPED_UNICODE);
             } else {
                 throw new Exception('خطا در ذخیره اطلاعات: ' . $stmt->error);
             }
@@ -168,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Exception $e) {
             $conn->rollback();
             error_log('NCP save_visitor error: ' . $e->getMessage());
-            echo json_encode(['status' => 'error', 'message' => 'ذخیره اطلاعات با خطا مواجه شد.']);
+            echo json_encode(['status' => 'error', 'message' => 'ذخیره اطلاعات با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -217,10 +217,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param(str_repeat('s', count($bindValues)), ...$bindValues);
             $stmt->execute();
             $result = $stmt->get_result();
-            echo json_encode($result->fetch_assoc() ?: null);
+            echo json_encode($result->fetch_assoc() ?: null, JSON_UNESCAPED_UNICODE);
             $stmt->close();
         } else {
-            echo json_encode(null);
+            echo json_encode(null, JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -232,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $end_date   = trim($_POST['end_date'] ?? '');
         if (empty($start_date) || empty($end_date)) {
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['status' => 'error', 'message' => 'تاریخ شروع و پایان الزامی است.']);
+            echo json_encode(['status' => 'error', 'message' => 'تاریخ شروع و پایان الزامی است.'], JSON_UNESCAPED_UNICODE);
             exit();
         }
         $start_date_shamsi = convertToJalali($start_date, 'Y/m/d');
@@ -373,13 +373,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("DELETE FROM visitors WHERE id = ?");
             $stmt->bind_param("i", $id);
             if ($stmt->execute()) {
-                echo json_encode(['status' => 'success', 'message' => 'مراجعه کننده با موفقیت حذف شد.']);
+                echo json_encode(['status' => 'success', 'message' => 'مراجعه کننده با موفقیت حذف شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در حذف: ' . $stmt->error]);
+                echo json_encode(['status' => 'error', 'message' => 'خطا در حذف: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر.']);
+            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر.'], JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -395,7 +395,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($custom_exit !== '') {
                 $exitTimestamp = strtotime($custom_exit);
                 if ($exitTimestamp === false) {
-                    echo json_encode(['status' => 'error', 'message' => 'زمان خروج معتبر نیست.']);
+                    echo json_encode(['status' => 'error', 'message' => 'زمان خروج معتبر نیست.'], JSON_UNESCAPED_UNICODE);
                     exit();
                 }
                 $exit_time = date('Y-m-d H:i:s', $exitTimestamp);
@@ -408,11 +408,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $entryRow = $entryStmt->get_result()->fetch_assoc();
             $entryStmt->close();
             if (!$entryRow) {
-                echo json_encode(['status' => 'error', 'message' => 'مراجعه‌کننده یافت نشد.']);
+                echo json_encode(['status' => 'error', 'message' => 'مراجعه‌کننده یافت نشد.'], JSON_UNESCAPED_UNICODE);
                 exit();
             }
             if (strtotime($entryRow['entry_time']) > strtotime($exit_time)) {
-                echo json_encode(['status' => 'error', 'message' => 'زمان خروج نمی‌تواند قبل از زمان ورود باشد.']);
+                echo json_encode(['status' => 'error', 'message' => 'زمان خروج نمی‌تواند قبل از زمان ورود باشد.'], JSON_UNESCAPED_UNICODE);
                 exit();
             }
 
@@ -420,13 +420,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param("si", $exit_time, $id);
             if ($stmt->execute()) {
                 audit_log_change($conn, $id, 'exit_time', $entryRow['exit_time'], $exit_time);
-                echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت ثبت و کارت آزاد شد.']);
+                echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت ثبت و کارت آزاد شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در ثبت خروج: ' . $stmt->error]);
+                echo json_encode(['status' => 'error', 'message' => 'خطا در ثبت خروج: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است.']);
+            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است.'], JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -446,13 +446,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param("i", $id);
             if ($stmt->execute()) {
                 audit_log_change($conn, $id, 'exit_time', $oldRow['exit_time'] ?? null, null);
-                echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت لغو شد.']);
+                echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت لغو شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در لغو خروج: ' . $stmt->error]);
+                echo json_encode(['status' => 'error', 'message' => 'خطا در لغو خروج: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است.']);
+            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است.'], JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -465,7 +465,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $description = trim($_POST['description'] ?? '');
         $phone_id = $_POST['phone_id'] ?? null;
         if (empty($department_name) || empty($phone_number)) {
-            echo json_encode(['status' => 'error', 'message' => 'نام بخش و شماره تلفن اجباری هستند.']);
+            echo json_encode(['status' => 'error', 'message' => 'نام بخش و شماره تلفن اجباری هستند.'], JSON_UNESCAPED_UNICODE);
             exit();
         }
         if ($phone_id) {
@@ -478,9 +478,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param("sss", $department_name, $phone_number, $description);
         }
         if ($stmt->execute()) {
-            echo json_encode(['status' => 'success', 'message' => 'شماره تلفن با موفقیت ذخیره شد.']);
+            echo json_encode(['status' => 'success', 'message' => 'شماره تلفن با موفقیت ذخیره شد.'], JSON_UNESCAPED_UNICODE);
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'خطا در ذخیره شماره تلفن: ' . $stmt->error]);
+            echo json_encode(['status' => 'error', 'message' => 'خطا در ذخیره شماره تلفن: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
         }
         $stmt->close();
         exit();
@@ -494,13 +494,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("DELETE FROM phone_numbers_directory WHERE id = ?");
             $stmt->bind_param("i", $id);
             if ($stmt->execute()) {
-                echo json_encode(['status' => 'success', 'message' => 'شماره تلفن با موفقیت حذف شد.']);
+                echo json_encode(['status' => 'success', 'message' => 'شماره تلفن با موفقیت حذف شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در حذف شماره تلفن: ' . $stmt->error]);
+                echo json_encode(['status' => 'error', 'message' => 'خطا در حذف شماره تلفن: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر.']);
+            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر.'], JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -535,9 +535,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bind_param("si", $newNotes, $id);
         if ($stmt->execute()) {
             audit_log_change($conn, $id, 'carwash_status', $row['carwash_status'], 'done');
-            echo json_encode(['status' => 'success', 'message' => 'کارواش تایید شد']);
+            echo json_encode(['status' => 'success', 'message' => 'کارواش تایید شد'], JSON_UNESCAPED_UNICODE);
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی']);
+            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی'], JSON_UNESCAPED_UNICODE);
         }
         $stmt->close();
         exit();
@@ -564,9 +564,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bind_param("si", $newNotes, $id);
         if ($stmt->execute()) {
             audit_log_change($conn, $id, 'carwash_status', $row['carwash_status'], 'cancelled');
-            echo json_encode(['status' => 'success', 'message' => 'کارواش لغو شد']);
+            echo json_encode(['status' => 'success', 'message' => 'کارواش لغو شد'], JSON_UNESCAPED_UNICODE);
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی']);
+            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی'], JSON_UNESCAPED_UNICODE);
         }
         $stmt->close();
         exit();
@@ -581,9 +581,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $conn->prepare("UPDATE visitors SET carwash_postponed_until = ? WHERE id = ?");
         $stmt->bind_param("si", $postponedUntil, $id);
         if ($stmt->execute()) {
-            echo json_encode(['status' => 'success', 'message' => 'اعلان تا ۳۰ دقیقه دیگر به تعویق افتاد']);
+            echo json_encode(['status' => 'success', 'message' => 'اعلان تا ۳۰ دقیقه دیگر به تعویق افتاد'], JSON_UNESCAPED_UNICODE);
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی']);
+            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی'], JSON_UNESCAPED_UNICODE);
         }
         $stmt->close();
         exit();
@@ -597,9 +597,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $conn->prepare("UPDATE visitors SET carwash_dismissed = 1 WHERE id = ?");
         $stmt->bind_param("i", $id);
         if ($stmt->execute()) {
-            echo json_encode(['status' => 'success', 'message' => 'اعلان‌های کارواش برای این پلاک غیرفعال شد']);
+            echo json_encode(['status' => 'success', 'message' => 'اعلان‌های کارواش برای این پلاک غیرفعال شد'], JSON_UNESCAPED_UNICODE);
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی']);
+            echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی'], JSON_UNESCAPED_UNICODE);
         }
         $stmt->close();
         exit();
@@ -607,7 +607,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // fallback
     header('Content-Type: application/json');
-    echo json_encode(['status' => 'error', 'message' => 'Invalid action']);
+    echo json_encode(['status' => 'error', 'message' => 'Invalid action'], JSON_UNESCAPED_UNICODE);
     exit();
 }
 
@@ -817,7 +817,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'total' => $total,
                 'total_pages' => (int)ceil($total / $per_page)
             ]
-        ]);
+        ], JSON_UNESCAPED_UNICODE);
         exit();
     }
 
@@ -833,7 +833,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $results = [];
         while ($row = $result->fetch_assoc()) $results[] = $row;
         $stmt->close();
-        echo json_encode($results);
+        echo json_encode($results, JSON_UNESCAPED_UNICODE);
         exit();
     }
 
@@ -846,10 +846,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $stmt->bind_param("i", $phone_id);
             $stmt->execute();
             $result = $stmt->get_result();
-            echo json_encode($result->fetch_assoc());
+            echo json_encode($result->fetch_assoc(), JSON_UNESCAPED_UNICODE);
             $stmt->close();
         } else {
-            echo json_encode(null);
+            echo json_encode(null, JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -871,7 +871,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $results = [];
         while ($row = $result->fetch_assoc()) $results[] = $row;
         $stmt->close();
-        echo json_encode($results);
+        echo json_encode($results, JSON_UNESCAPED_UNICODE);
         exit();
     }
 
@@ -884,10 +884,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $stmt->bind_param("i", $visitor_id);
             $stmt->execute();
             $result = $stmt->get_result();
-            echo json_encode($result->fetch_assoc());
+            echo json_encode($result->fetch_assoc(), JSON_UNESCAPED_UNICODE);
             $stmt->close();
         } else {
-            echo json_encode(null);
+            echo json_encode(null, JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -919,7 +919,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $stmt->bind_param("si", $card_number, $current_id);
         $stmt->execute();
         $result = $stmt->get_result();
-        echo json_encode(['available' => $result->num_rows === 0]);
+        echo json_encode(['available' => $result->num_rows === 0], JSON_UNESCAPED_UNICODE);
         exit();
     }
 
@@ -957,14 +957,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $history[] = $row;
         }
         $stmt->close();
-        echo json_encode(['status' => 'success', 'data' => $history]);
+        echo json_encode(['status' => 'success', 'data' => $history], JSON_UNESCAPED_UNICODE);
         exit();
     }
 
     // carwash alerts
     if (isset($_GET['action']) && $_GET['action'] === 'get_carwash_alerts') {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 'success', 'data' => getCarwashAlerts($conn)]);
+        echo json_encode(['status' => 'success', 'data' => getCarwashAlerts($conn)], JSON_UNESCAPED_UNICODE);
         exit();
     }
     if (isset($_GET['action']) && $_GET['action'] === 'get_carwash_alerts_html') {
