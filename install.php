@@ -24,6 +24,16 @@ function install_create_index(mysqli $conn, string $table, string $index, string
     }
 }
 
+function install_is_socket(string $path): bool
+{
+    // PHP تابع آماده is_socket ندارد؛ فایل سوکت را از روی نوع فایل تشخیص می‌دهیم
+    if ($path === '' || !@file_exists($path)) {
+        return false;
+    }
+
+    return @filetype($path) === 'socket';
+}
+
 function install_connect(array $values, int $port): array
 {
     $socket = trim((string) ($values['socket'] ?? ''));
@@ -44,7 +54,7 @@ function install_connect(array $values, int $port): array
             '/data/data/com.termux/files/usr/var/run/mysqld.sock',
         ];
         foreach ($socketCandidates as $candidate) {
-            if (!is_socket($candidate)) {
+            if (!install_is_socket($candidate)) {
                 continue;
             }
             try {
@@ -137,6 +147,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             notes TEXT DEFAULT NULL,
             carwash_postponed_until DATETIME DEFAULT NULL,
             carwash_dismissed TINYINT(1) NOT NULL DEFAULT 0,
+            carwash_status VARCHAR(20) NOT NULL DEFAULT 'none',
+            carwash_started_at DATETIME DEFAULT NULL,
             entry_date DATE NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
@@ -162,6 +174,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($columns['carwash_dismissed'])) {
             $server->query('ALTER TABLE visitors ADD COLUMN carwash_dismissed TINYINT(1) NOT NULL DEFAULT 0 AFTER carwash_postponed_until');
         }
+        if (!isset($columns['carwash_status'])) {
+            $server->query("ALTER TABLE visitors ADD COLUMN carwash_status VARCHAR(20) NOT NULL DEFAULT 'none' AFTER carwash_dismissed");
+        }
+        if (!isset($columns['carwash_started_at'])) {
+            $server->query('ALTER TABLE visitors ADD COLUMN carwash_started_at DATETIME DEFAULT NULL AFTER carwash_status');
+        }
+
+        // بازسازی وضعیت کارواش از یادداشت‌های نسخه قدیمی
+        $server->query("UPDATE visitors SET carwash_status = 'done'
+            WHERE notes LIKE '%کارواش انجام شد%' AND (carwash_status IS NULL OR carwash_status = 'none')");
+        $server->query("UPDATE visitors SET carwash_status = 'pending',
+                carwash_started_at = COALESCE(carwash_started_at, entry_time)
+            WHERE (carwash_status IS NULL OR carwash_status = 'none')
+              AND notes LIKE '%کارواش%'
+              AND notes NOT LIKE '%کارواش انجام شد%'");
+
+        // جدول ردپای تغییرات (برای ردگیری ویرایش ساعت ورود، خروج و مبالغ)
+        $server->query("CREATE TABLE IF NOT EXISTS visitor_audit (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            visitor_id INT NOT NULL,
+            field_name VARCHAR(50) NOT NULL,
+            old_value TEXT DEFAULT NULL,
+            new_value TEXT DEFAULT NULL,
+            user_id INT DEFAULT NULL,
+            username VARCHAR(50) DEFAULT NULL,
+            ip VARCHAR(45) DEFAULT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_audit_visitor (visitor_id),
+            INDEX idx_audit_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 
         $server->query("ALTER TABLE visitors MODIFY payment_method VARCHAR(100) NOT NULL DEFAULT 'پرداخت نشده'");
         $server->query("UPDATE visitors SET payment_method = 'پرداخت نشده' WHERE payment_method IS NULL OR TRIM(payment_method) IN ('', 'هنوز پرداخت نشده', 'پرداخت نشده')");

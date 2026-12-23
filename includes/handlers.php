@@ -45,6 +45,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $service_type = trim($_POST['service_type'] ?? 'پارک توسط راننده');
         $payment_method = app_normalize_payment_method($_POST['payment_method'] ?? NCP_DEFAULT_PAYMENT_METHOD);
         $paid_amount = isset($_POST['paid_amount']) ? floatval($_POST['paid_amount']) : 0;
+        if ($paid_amount < 0) {
+            echo json_encode(['status' => 'error', 'message' => 'مبلغ پرداخت‌شده نمی‌تواند منفی باشد.']);
+            exit();
+        }
         $notes = trim($_POST['notes'] ?? '');
         $card_number = null;
         if ($service_type === 'پارک توسط راننده') {
@@ -76,7 +80,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['status' => 'error', 'message' => 'زمان خروج معتبر نیست.']);
                 exit();
             }
+            $exitTimestamp = strtotime($exit_time);
+            if ($exitTimestamp < $entryTimestamp) {
+                echo json_encode(['status' => 'error', 'message' => 'زمان خروج نمی‌تواند قبل از زمان ورود باشد.']);
+                exit();
+            }
+            $exit_time = date('Y-m-d H:i:s', $exitTimestamp);
         }
+
+        // کارواش: از چک‌باکس صریح فرم خوانده می‌شود، نه از متن یادداشت
+        $carwash_flagged = isset($_POST['carwash_toggle']) && (string) $_POST['carwash_toggle'] !== '0'
+            ? true
+            : (stripos($notes, 'کارواش') !== false);
 
         $conn->begin_transaction();
         try {
@@ -100,16 +115,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $checkStmt->close();
             }
 
+            $audit_fields = ['entry_time', 'exit_time', 'paid_amount', 'payment_method', 'card_number', 'carwash_status'];
+
             if ($visitor_id) {
-                $sql = "UPDATE visitors SET name=?, phone=?, car_info=?, plate=?, service_type=?, payment_method=?, paid_amount=?, card_number=?, entry_time=?, exit_time=?, notes=?, entry_date=? WHERE id=?";
+                $visitor_id = (int) $visitor_id;
+
+                // وضعیت کارواش موجود را نگه می‌داریم تا لغو/انجام‌شدن با ویرایش عادی از بین نرود
+                $currentCarwash = $conn->prepare("SELECT carwash_status, carwash_started_at, carwash_postponed_until FROM visitors WHERE id = ? LIMIT 1 FOR UPDATE");
+                $currentCarwash->bind_param("i", $visitor_id);
+                $currentCarwash->execute();
+                $carwashRow = $currentCarwash->get_result()->fetch_assoc();
+                $currentCarwash->close();
+
+                if (!$carwashRow || ($carwashRow['carwash_status'] ?? 'none') === 'none') {
+                    $carwash_status = $carwash_flagged ? 'pending' : 'none';
+                } else {
+                    $carwash_status = $carwashRow['carwash_status'];
+                }
+                $carwash_started_at = $carwashRow['carwash_started_at'] ?? null;
+                if ($carwash_status === 'pending' && empty($carwash_started_at)) {
+                    $carwash_started_at = $entry_time;
+                }
+
+                $sql = "UPDATE visitors SET name=?, phone=?, car_info=?, plate=?, service_type=?, payment_method=?, paid_amount=?, card_number=?, entry_time=?, exit_time=?, notes=?, entry_date=?, carwash_status=?, carwash_started_at=? WHERE id=?";
                 $stmt = $conn->prepare($sql);
-                $stmt->bind_param("ssssssdsssssi", $name, $phone, $car_info, $plate, $service_type, $payment_method, $paid_amount, $card_number, $entry_time, $exit_time, $notes, $entry_date, $visitor_id);
+                $stmt->bind_param("ssssssdsssssssi", $name, $phone, $car_info, $plate, $service_type, $payment_method, $paid_amount, $card_number, $entry_time, $exit_time, $notes, $entry_date, $carwash_status, $carwash_started_at, $visitor_id);
             } else {
-                $sql = "INSERT INTO visitors (name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes, entry_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                $carwash_status = $carwash_flagged ? 'pending' : 'none';
+                $carwash_started_at = $carwash_status === 'pending' ? $entry_time : null;
+
+                $sql = "INSERT INTO visitors (name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes, entry_date, carwash_status, carwash_started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 $stmt = $conn->prepare($sql);
-                $stmt->bind_param("ssssssdsssss", $name, $phone, $car_info, $plate, $service_type, $payment_method, $paid_amount, $card_number, $entry_time, $exit_time, $notes, $entry_date);
+                $stmt->bind_param("ssssssdsssssss", $name, $phone, $car_info, $plate, $service_type, $payment_method, $paid_amount, $card_number, $entry_time, $exit_time, $notes, $entry_date, $carwash_status, $carwash_started_at);
             }
             if ($stmt->execute()) {
+                if ($visitor_id) {
+                    audit_visitor_changes($conn, (int) $visitor_id, [
+                        'entry_time' => $entry_time,
+                        'exit_time' => $exit_time,
+                        'paid_amount' => $paid_amount,
+                        'payment_method' => $payment_method,
+                        'card_number' => $card_number,
+                        'carwash_status' => $carwash_status,
+                    ], $audit_fields);
+                }
                 $conn->commit();
                 echo json_encode(['status' => 'success', 'message' => 'اطلاعات با موفقیت ذخیره شد.']);
             } else {
@@ -190,10 +239,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $end_date_shamsi   = convertToJalali($end_date, 'Y/m/d');
         $start_safe = str_replace('/', '-', $start_date_shamsi);
         $end_safe   = str_replace('/', '-', $end_date_shamsi);
+
+        // فیلترهای اختیاری: خروجی اکسل همان چیزی است که کاربر در صفحه می‌بیند
         $sql = "SELECT id, name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes
-                FROM visitors WHERE entry_date BETWEEN ? AND ? ORDER BY entry_time ASC";
+                FROM visitors WHERE entry_date BETWEEN ? AND ?";
+        $params = [$start_date, $end_date];
+        $types  = 'ss';
+
+        $filter_search = trim((string) ($_POST['search'] ?? ''));
+        if ($filter_search !== '') {
+            $sql .= " AND (name LIKE ? OR phone LIKE ? OR car_info LIKE ? OR plate LIKE ? OR notes LIKE ? OR card_number LIKE ?)";
+            $like = '%' . $filter_search . '%';
+            array_push($params, $like, $like, $like, $like, $like, $like);
+            $types .= 'ssssss';
+        }
+        $filter_status = trim((string) ($_POST['status'] ?? ''));
+        if ($filter_status === 'present') {
+            $sql .= " AND exit_time IS NULL";
+        } elseif ($filter_status === 'exited') {
+            $sql .= " AND exit_time IS NOT NULL";
+        }
+        $filter_service = trim((string) ($_POST['service_type'] ?? ''));
+        if ($filter_service !== '') {
+            $sql .= " AND service_type = ?";
+            $params[] = $filter_service;
+            $types .= 's';
+        }
+        $filter_payment = trim((string) ($_POST['payment_method'] ?? ''));
+        if ($filter_payment !== '') {
+            $sql .= " AND payment_method = ?";
+            $params[] = app_normalize_payment_method($filter_payment);
+            $types .= 's';
+        }
+        $filter_card = trim((string) ($_POST['card_number'] ?? ''));
+        if ($filter_card !== '') {
+            $sql .= " AND card_number LIKE ?";
+            $params[] = '%' . $filter_card . '%';
+            $types .= 's';
+        }
+        $sql .= " ORDER BY entry_time ASC";
+
         $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ss", $start_date, $end_date);
+        $stmt->bind_param($types, ...$params);
         $stmt->execute();
         $result = $stmt->get_result();
         $excelData = [];
@@ -301,7 +388,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action']) && $_POST['action'] === 'register_exit') {
         header('Content-Type: application/json');
         if (isset($_POST['id']) && is_numeric($_POST['id'])) {
-            $id = $_POST['id'];
+            $id = (int) $_POST['id'];
             // اگر کاربر ساعت دلخواهی ارسال کرده باشد همان ثبت می‌شود؛ در غیر این صورت زمان حال
             $exit_time = date('Y-m-d H:i:s');
             $custom_exit = trim($_POST['exit_time'] ?? '');
@@ -313,9 +400,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $exit_time = date('Y-m-d H:i:s', $exitTimestamp);
             }
+
+            // زمان خروج نباید قبل از ورود همان رکورد باشد
+            $entryStmt = $conn->prepare("SELECT entry_time, exit_time FROM visitors WHERE id = ? LIMIT 1");
+            $entryStmt->bind_param("i", $id);
+            $entryStmt->execute();
+            $entryRow = $entryStmt->get_result()->fetch_assoc();
+            $entryStmt->close();
+            if (!$entryRow) {
+                echo json_encode(['status' => 'error', 'message' => 'مراجعه‌کننده یافت نشد.']);
+                exit();
+            }
+            if (strtotime($entryRow['entry_time']) > strtotime($exit_time)) {
+                echo json_encode(['status' => 'error', 'message' => 'زمان خروج نمی‌تواند قبل از زمان ورود باشد.']);
+                exit();
+            }
+
             $stmt = $conn->prepare("UPDATE visitors SET exit_time = ?, card_number = NULL WHERE id = ?");
             $stmt->bind_param("si", $exit_time, $id);
             if ($stmt->execute()) {
+                audit_log_change($conn, $id, 'exit_time', $entryRow['exit_time'], $exit_time);
                 echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت ثبت و کارت آزاد شد.']);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'خطا در ثبت خروج: ' . $stmt->error]);
@@ -331,10 +435,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action']) && $_POST['action'] === 'cancel_exit') {
         header('Content-Type: application/json');
         if (isset($_POST['id']) && is_numeric($_POST['id'])) {
-            $id = $_POST['id'];
+            $id = (int) $_POST['id'];
+            $oldStmt = $conn->prepare("SELECT exit_time FROM visitors WHERE id = ? LIMIT 1");
+            $oldStmt->bind_param("i", $id);
+            $oldStmt->execute();
+            $oldRow = $oldStmt->get_result()->fetch_assoc();
+            $oldStmt->close();
+
             $stmt = $conn->prepare("UPDATE visitors SET exit_time = NULL WHERE id = ?");
             $stmt->bind_param("i", $id);
             if ($stmt->execute()) {
+                audit_log_change($conn, $id, 'exit_time', $oldRow['exit_time'] ?? null, null);
                 echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت لغو شد.']);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'خطا در لغو خروج: ' . $stmt->error]);
@@ -399,9 +510,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Content-Type: application/json');
         $id = intval($_POST['id'] ?? 0);
         if ($id <= 0) { echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است']); exit(); }
-        $stmt = $conn->prepare("UPDATE visitors SET notes = CONCAT(COALESCE(notes, ''), ' | کارواش انجام شد') WHERE id = ?");
-        $stmt->bind_param("i", $id);
+
+        // ستون واقعی وضعیت کارواش، نه متن یادداشت
+        $existing = $conn->prepare("SELECT notes, carwash_status FROM visitors WHERE id = ? LIMIT 1");
+        $existing->bind_param("i", $id);
+        $existing->execute();
+        $row = $existing->get_result()->fetch_assoc();
+        $existing->close();
+        if (!$row) { echo json_encode(['status' => 'error', 'message' => 'رکورد یافت نشد']); exit(); }
+        if (($row['carwash_status'] ?? 'none') === 'done') { echo json_encode(['status' => 'success', 'message' => 'کارواش قبلاً تایید شده است']); exit(); }
+
+        $notes = trim((string) ($row['notes'] ?? ''));
+        if ($notes === '') {
+            $newNotes = 'کارواش انجام شد';
+        } elseif (!str_contains($notes, 'کارواش')) {
+            $newNotes = $notes . ' | کارواش انجام شد';
+        } elseif (str_contains($notes, 'کارواش انجام شد')) {
+            $newNotes = $notes;
+        } else {
+            $newNotes = str_replace('کارواش', 'کارواش انجام شد', $notes);
+        }
+
+        $stmt = $conn->prepare("UPDATE visitors SET carwash_status = 'done', carwash_dismissed = 0, notes = ? WHERE id = ?");
+        $stmt->bind_param("si", $newNotes, $id);
         if ($stmt->execute()) {
+            audit_log_change($conn, $id, 'carwash_status', $row['carwash_status'], 'done');
             echo json_encode(['status' => 'success', 'message' => 'کارواش تایید شد']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی']);
@@ -415,9 +548,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Content-Type: application/json');
         $id = intval($_POST['id'] ?? 0);
         if ($id <= 0) { echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است']); exit(); }
-        $stmt = $conn->prepare("UPDATE visitors SET notes = TRIM(BOTH ' |' FROM REPLACE(REPLACE(REPLACE(notes, ' | کارواش', ''), 'کارواش | ', ''), 'کارواش', '')) WHERE id = ?");
-        $stmt->bind_param("i", $id);
+
+        $existing = $conn->prepare("SELECT notes, carwash_status FROM visitors WHERE id = ? LIMIT 1");
+        $existing->bind_param("i", $id);
+        $existing->execute();
+        $row = $existing->get_result()->fetch_assoc();
+        $existing->close();
+        if (!$row) { echo json_encode(['status' => 'error', 'message' => 'رکورد یافت نشد']); exit(); }
+
+        $notes = trim((string) ($row['notes'] ?? ''));
+        $newNotes = trim(preg_replace('/\s*\|\s*کارواش\s*/u', ' ', $notes) ?? '');
+        $newNotes = $newNotes === '' ? null : $newNotes;
+
+        $stmt = $conn->prepare("UPDATE visitors SET carwash_status = 'cancelled', carwash_postponed_until = NULL, notes = ? WHERE id = ?");
+        $stmt->bind_param("si", $newNotes, $id);
         if ($stmt->execute()) {
+            audit_log_change($conn, $id, 'carwash_status', $row['carwash_status'], 'cancelled');
             echo json_encode(['status' => 'success', 'message' => 'کارواش لغو شد']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'خطا در بروزرسانی']);
@@ -743,6 +889,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         } else {
             echo json_encode(null);
         }
+        exit();
+    }
+
+    // occupied cards
+    if (isset($_GET['action']) && $_GET['action'] === 'fetch_occupied_cards') {
+        header('Content-Type: application/json');
+        $stmt = $conn->prepare("SELECT id, name, plate, car_info, card_number, entry_time
+                                FROM visitors
+                                WHERE card_number IS NOT NULL AND card_number <> '' AND exit_time IS NULL
+                                ORDER BY entry_time ASC");
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $cards = [];
+        while ($row = $result->fetch_assoc()) {
+            $cards[] = $row;
+        }
+        $stmt->close();
+        echo json_encode(['status' => 'success', 'cards' => $cards], JSON_UNESCAPED_UNICODE);
         exit();
     }
 

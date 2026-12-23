@@ -26,21 +26,19 @@ function getCarwashAlerts($conn) {
         require_once __DIR__ . '/../config.php';
         $conn = $GLOBALS['conn'] ?? app_db_connect();
     }
-    $sql = "SELECT id, name, car_info, plate, entry_time, notes, carwash_postponed_until, carwash_dismissed 
+    $sql = "SELECT id, name, car_info, plate, entry_time, notes, carwash_status, carwash_started_at, carwash_postponed_until, carwash_dismissed 
             FROM visitors 
-            WHERE notes LIKE '%کارواش%' 
-            AND notes NOT LIKE '%انجام شد%'
-            AND exit_time IS NULL 
-            AND entry_date = CURDATE()
+            WHERE carwash_status = 'pending'
+            AND exit_time IS NULL
             AND (carwash_dismissed = 0 OR carwash_dismissed IS NULL)
             AND (carwash_postponed_until IS NULL OR carwash_postponed_until <= NOW())
-            ORDER BY entry_time ASC";
+            ORDER BY carwash_started_at ASC, entry_time ASC";
     $stmt = $conn->prepare($sql);
     $stmt->execute();
     $result = $stmt->get_result();
     $alerts = [];
     while ($row = $result->fetch_assoc()) {
-        $entryTime = strtotime($row['entry_time']);
+        $entryTime = strtotime($row['carwash_started_at'] ?: $row['entry_time']);
         $minutesElapsed = (time() - $entryTime) / 60;
         if ($minutesElapsed >= 60) {
             $minutes = round($minutesElapsed);

@@ -26,18 +26,34 @@ function trendBadge($change, $unit = '') {
 $today = date('Y-m-d');
 $yesterday = date('Y-m-d', strtotime('-1 day'));
 
+// تاریخ مرجع برای کارت‌های «امروز»
+// اگر سامانه چند روز استفاده نشده باشد، کارت‌ها صفر می‌شوند و کاربر فکر می‌کند داده ندارد.
+// پس اگر امروز رکوردی نبود، آخرین روز دارای داده به عنوان مرجع استفاده می‌شود و در صفحه اعلام می‌شود.
+$latest_date_query = $conn->query("SELECT MAX(entry_date) AS latest FROM visitors");
+$latest_entry_date = $latest_date_query ? (string) ($latest_date_query->fetch_assoc()['latest'] ?? '') : '';
+$stats_date = $today;
+$stats_date_is_today = true;
+if ($latest_entry_date !== '' && $latest_entry_date < $today) {
+    $stats_date = $latest_entry_date;
+    $stats_date_is_today = false;
+}
+$stats_yesterday = date('Y-m-d', strtotime('-1 day', strtotime($stats_date)));
+
 // Combined stats query (reduces 8 queries to 2)
 $unpaidPaymentMethod = NCP_DEFAULT_PAYMENT_METHOD;
+
+// درآمد بر اساس مبلغ واقعی پرداخت‌شده محاسبه می‌شود، نه بر اساس نام روش پرداخت.
+// رکورد با مبلغ صفر درآمدی نمی‌سازد، ولی رکورد پولی با روش نامشخص هم از دست نمی‌رود.
 $stats_query = $conn->prepare("SELECT
     SUM(CASE WHEN entry_date = ? THEN 1 ELSE 0 END) as total_today,
     SUM(CASE WHEN exit_time IS NULL THEN 1 ELSE 0 END) as present_cars,
     SUM(CASE WHEN exit_time IS NOT NULL AND DATE(exit_time) = ? THEN 1 ELSE 0 END) as exited_today,
-    SUM(CASE WHEN payment_method != ? AND entry_date = ? THEN paid_amount ELSE 0 END) as total_income,
+    SUM(CASE WHEN entry_date = ? THEN paid_amount ELSE 0 END) as total_income,
     SUM(CASE WHEN payment_method = ? AND entry_date = ? THEN 1 ELSE 0 END) as unpaid_count,
     SUM(CASE WHEN entry_date = ? THEN 1 ELSE 0 END) as total_yesterday,
-    SUM(CASE WHEN payment_method != ? AND entry_date = ? THEN paid_amount ELSE 0 END) as income_yesterday
+    SUM(CASE WHEN entry_date = ? THEN paid_amount ELSE 0 END) as income_yesterday
 FROM visitors");
-$stats_query->bind_param("sssssssss", $today, $today, $unpaidPaymentMethod, $today, $unpaidPaymentMethod, $today, $yesterday, $unpaidPaymentMethod, $yesterday);
+$stats_query->bind_param("sssssss", $stats_date, $stats_date, $stats_date, $unpaidPaymentMethod, $stats_date, $stats_yesterday, $stats_yesterday);
 $stats_query->execute();
 $stats = $stats_query->get_result()->fetch_assoc();
 $stats_query->close();
@@ -55,27 +71,28 @@ $incomeChange  = $total_income - $income_yesterday;
 
 // Average duration + repeat customers (combined)
 $avg_query = $conn->prepare("SELECT AVG(TIMESTAMPDIFF(MINUTE, entry_time, exit_time)) as avg_min FROM visitors WHERE entry_date = ? AND exit_time IS NOT NULL");
-$avg_query->bind_param("s", $today);
+$avg_query->bind_param("s", $stats_date);
 $avg_query->execute();
 $avgMin = $avg_query->get_result()->fetch_assoc()['avg_min'] ?? 0;
 $avg_query->close();
 $avgHours = round($avgMin / 60, 1);
 
 $repeat_query = $conn->prepare("SELECT COUNT(*) as cnt FROM (SELECT plate, COUNT(*) as visits FROM visitors WHERE entry_date >= DATE_FORMAT(?, '%Y-%m-01') AND plate != '' GROUP BY plate HAVING visits > 1) as repeats");
-$repeat_query->bind_param("s", $today);
+$repeat_query->bind_param("s", $stats_date);
 $repeat_query->execute();
 $repeatCustomers = (int)($repeat_query->get_result()->fetch_assoc()['cnt'] ?? 0);
 $repeat_query->close();
 
 // Combined service + payment stats (1 query instead of 2)
 $combined_stats = $conn->prepare("SELECT service_type, payment_method, COUNT(id) as cnt FROM visitors WHERE entry_date = ? GROUP BY service_type, payment_method");
-$combined_stats->bind_param("s", $today);
+$combined_stats->bind_param("s", $stats_date);
 $combined_stats->execute();
 $cs_result = $combined_stats->get_result();
 $services = ['پارک توسط راننده' => 0, 'سالن 2E' => 0, 'سالن 2W' => 0, 'سالن 1M' => 0];
 $payMethods = [NCP_DEFAULT_PAYMENT_METHOD => 0, 'نقد' => 0, 'دستگاه pos' => 0, 'کارت به کارت' => 0];
 while ($row = $cs_result->fetch_assoc()) {
-    if (isset($services[$row['service_type']])) $services[$row['service_type']] = (int)$row['cnt'];
+    // چند ترکیب (سرویس، روش پرداخت) برای یک سرویس وجود دارد؛ باید جمع شوند
+    if (isset($services[$row['service_type']])) $services[$row['service_type']] += (int)$row['cnt'];
     $key = trim($row['payment_method']);
     if (isset($payMethods[$key])) $payMethods[$key] += (int)$row['cnt'];
 }
@@ -83,8 +100,8 @@ $combined_stats->close();
 
 // درآمد ۳۰ روز
 $last30Income = []; $last30Dates = [];
-$income30 = $conn->prepare("SELECT entry_date, SUM(paid_amount) as total FROM visitors WHERE entry_date >= DATE_SUB(?, INTERVAL 30 DAY) AND payment_method != ? GROUP BY entry_date ORDER BY entry_date ASC");
-$income30->bind_param("ss", $today, $unpaidPaymentMethod);
+$income30 = $conn->prepare("SELECT entry_date, SUM(paid_amount) as total FROM visitors WHERE entry_date >= DATE_SUB(?, INTERVAL 30 DAY) GROUP BY entry_date ORDER BY entry_date ASC");
+$income30->bind_param("s", $today);
 $income30->execute();
 $income30_result = $income30->get_result();
 while ($row = $income30_result->fetch_assoc()) {
@@ -97,7 +114,7 @@ $last30DatesJalali = array_map(fn($gDate) => convertToJalali($gDate, 'Y/m/d'), $
 // ورودی ساعتی
 $hourlyEntries = array_fill(0, 24, 0);
 $hourly = $conn->prepare("SELECT HOUR(entry_time) as h, COUNT(*) as cnt FROM visitors WHERE entry_date = ? GROUP BY h");
-$hourly->bind_param("s", $today);
+$hourly->bind_param("s", $stats_date);
 $hourly->execute();
 $hourly_result = $hourly->get_result();
 while ($row = $hourly_result->fetch_assoc()) $hourlyEntries[(int)$row['h']] = (int)$row['cnt'];
@@ -290,14 +307,28 @@ $pageTitle = 'داشبورد مدیریتی پارکینگ VIP بیمارستا�
     <?php include 'header.php'; ?>
 
     <main>
+        <?php if (!$stats_date_is_today): ?>
+            <?php
+            $statsDateJalali = convertToJalali($stats_date, 'Y/m/d');
+            $staleDays = (int) floor((strtotime($today) - strtotime($stats_date)) / 86400);
+            ?>
+            <div style="margin-bottom:20px; padding:14px 18px; border-radius:10px; border:1px solid rgba(255,193,7,0.5); background:rgba(255,193,7,0.12); color:#fbbf24; font-size:0.95rem; line-height:1.8;">
+                <i class="fas fa-info-circle"></i>
+                امروز (<?= htmlspecialchars(convertToJalali($today, 'Y/m/d')) ?>) هیچ رکوردی ثبت نشده است.
+                کارت‌ها و نمودارهای «امروز» بر اساس آخرین روز دارای داده نمایش داده می‌شوند:
+                <strong><?= htmlspecialchars($statsDateJalali) ?></strong>
+                (<?= (int) $staleDays ?> روز قبل).
+            </div>
+        <?php endif; ?>
+
         <div class="dashboard-cards">
-            <div class="card"><i class="fas fa-users fa-4x"></i><h3>مراجعین امروز</h3><div class="value"><?= $total_today ?> <small><?= trendBadge($visitorChange, ' نفر') ?></small></div></div>
+            <div class="card"><i class="fas fa-users fa-4x"></i><h3>مراجعین <?= $stats_date_is_today ? 'امروز' : 'آخرین روز داده' ?></h3><div class="value"><?= $total_today ?> <small><?= trendBadge($visitorChange, ' نفر') ?></small></div></div>
             <div class="card"><i class="fas fa-car fa-4x"></i><h3>خودروهای حاضر</h3><div class="value"><?= $present_cars ?></div></div>
             <div class="card"><i class="fas fa-sign-out-alt fa-4x"></i><h3>خودروهای خارج شده</h3><div class="value"><?= $exited_today ?></div></div>
-            <div class="card"><i class="fas fa-coins fa-4x"></i><h3>درآمد امروز (تومان)</h3><div class="value"><?= number_format($total_income) ?> <small><?= trendBadge($incomeChange, ' تومان') ?></small></div></div>
+            <div class="card"><i class="fas fa-coins fa-4x"></i><h3>درآمد <?= $stats_date_is_today ? 'امروز' : 'آخرین روز داده' ?> (تومان)</h3><div class="value"><?= number_format($total_income) ?> <small><?= trendBadge($incomeChange, ' تومان') ?></small></div></div>
             <div class="card"><i class="fas fa-exclamation-triangle fa-4x"></i><h3>پرداخت نشده‌ها</h3><div class="value"><?= $unpaid_count ?></div></div>
             <div class="card"><i class="fas fa-sync-alt fa-4x"></i><h3>مشتریان بازگشتی (این ماه)</h3><div class="value"><?= $repeatCustomers ?> پلاک</div></div>
-            <div class="card"><i class="fas fa-hourglass-half fa-4x"></i><h3>میانگین توقف (امروز)</h3><div class="value"><?= $avgHours ?> ساعت</div></div>
+            <div class="card"><i class="fas fa-hourglass-half fa-4x"></i><h3>میانگین توقف (<?= $stats_date_is_today ? 'امروز' : 'آخرین روز داده' ?>)</h3><div class="value"><?= $avgHours ?> ساعت</div></div>
             <div class="card"><i class="fas fa-list fa-4x"></i><h3>توزیع سرویس‌ها</h3><ul class="service-list"><?php foreach ($services as $service => $count): ?><li><?= htmlspecialchars($service) ?>: <span><?= $count ?></span></li><?php endforeach; ?></ul></div>
         </div>
 
@@ -309,8 +340,8 @@ $pageTitle = 'داشبورد مدیریتی پارکینگ VIP بیمارستا�
              data-hourly='<?= htmlspecialchars(json_encode($hourlyEntries), ENT_QUOTES, "UTF-8") ?>'
              data-week='<?= htmlspecialchars(json_encode($weekCounts), ENT_QUOTES, "UTF-8") ?>'
              data-week-labels='<?= htmlspecialchars(json_encode($weekDatesJalali), ENT_QUOTES, "UTF-8") ?>'>
-            <div class="chart-box"><h3><i class="fas fa-chart-pie"></i> توزیع سرویس‌ها (امروز)</h3><canvas id="serviceChart"></canvas></div>
-            <div class="chart-box"><h3><i class="fas fa-credit-card"></i> روش‌های پرداخت (امروز)</h3><canvas id="paymentChart"></canvas></div>
+            <div class="chart-box"><h3><i class="fas fa-chart-pie"></i> توزیع سرویس‌ها (<?= $stats_date_is_today ? 'امروز' : 'آخرین روز داده' ?>)</h3><canvas id="serviceChart"></canvas></div>
+            <div class="chart-box"><h3><i class="fas fa-credit-card"></i> روش‌های پرداخت (<?= $stats_date_is_today ? 'امروز' : 'آخرین روز داده' ?>)</h3><canvas id="paymentChart"></canvas></div>
             <div class="chart-box"><h3><i class="fas fa-chart-line"></i> روند درآمد ۳۰ روز گذشته</h3><canvas id="incomeChart"></canvas></div>
             <div class="chart-box"><h3><i class="fas fa-chart-bar"></i> تعداد ورودی‌ها (ساعتی)</h3><canvas id="hourlyChart"></canvas></div>
             <div class="chart-box full-width"><h3><i class="fas fa-calendar-week"></i> مقایسه ورودی‌ها در ۷ روز گذشته (شامل امروز)</h3><canvas id="weekChart"></canvas></div>

@@ -178,10 +178,116 @@ function ensure_runtime_schema(mysqli $conn): void
         }
         $result->close();
     }
+    if ($columns === []) {
+        return;
+    }
 
-    $missingColumns = array_diff(['carwash_postponed_until', 'carwash_dismissed'], array_keys($columns));
-    if ($missingColumns !== []) {
-        throw new RuntimeException('Database migration is required. Run migrations/001_rebuild_schema.sql before using the application.');
+    // ستون‌های موردنیاز نسخه فعلی. اگر نصب قدیمی است خودکار اضافه می‌شوند
+    // تا لیست مراجعین به خاطر اسکیمای ناقص از کار نیفتد.
+    $requiredColumns = [
+        'carwash_postponed_until' => 'DATETIME DEFAULT NULL',
+        'carwash_dismissed'       => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'carwash_status'          => "VARCHAR(20) NOT NULL DEFAULT 'none'",
+        'carwash_started_at'      => 'DATETIME DEFAULT NULL',
+    ];
+
+    foreach ($requiredColumns as $column => $definition) {
+        if (isset($columns[$column])) {
+            continue;
+        }
+        $conn->query("ALTER TABLE visitors ADD COLUMN `{$column}` {$definition}");
+
+        // کارواش: بازسازی وضعیت از یادداشت‌های نسخه قدیمی، فقط برای همین ستون
+        if ($column === 'carwash_status') {
+            $conn->query("UPDATE visitors SET carwash_status = 'done' WHERE notes LIKE '%کارواش انجام شد%'");
+            $conn->query("UPDATE visitors SET carwash_status = 'pending', carwash_started_at = COALESCE(carwash_started_at, entry_time)
+                          WHERE carwash_status = 'none' AND notes LIKE '%کارواش%' AND notes NOT LIKE '%کارواش انجام شد%'");
+        }
+    }
+
+    // جدول ردپای تغییرات
+    $auditCheck = $conn->query("SHOW TABLES LIKE 'visitor_audit'");
+    $hasAudit = (bool) ($auditCheck && $auditCheck->num_rows > 0);
+    if ($auditCheck) {
+        $auditCheck->close();
+    }
+    if (!$hasAudit) {
+        $conn->query("CREATE TABLE IF NOT EXISTS visitor_audit (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            visitor_id INT NOT NULL,
+            field_name VARCHAR(50) NOT NULL,
+            old_value TEXT DEFAULT NULL,
+            new_value TEXT DEFAULT NULL,
+            user_id INT DEFAULT NULL,
+            username VARCHAR(50) DEFAULT NULL,
+            ip VARCHAR(45) DEFAULT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_audit_visitor (visitor_id),
+            INDEX idx_audit_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+    }
+}
+
+/**
+ * ثبت یک تغییر حساس روی رکورد بازدیدکننده.
+ * مقدار قبلی از دیتابیس خوانده می‌شود تا حتی اگر کلاینت مقدار قدیمی را نداند، ردی درست باشد.
+ */
+function audit_log_change(mysqli $conn, int $visitorId, string $field, $oldValue, $newValue): void
+{
+    $oldString = $oldValue === null ? null : (string) $oldValue;
+    $newString = $newValue === null ? null : (string) $newValue;
+    if ($oldString === $newString) {
+        return;
+    }
+
+    static $sqlReady = null;
+    if ($sqlReady === null) {
+        $check = $conn->query("SHOW TABLES LIKE 'visitor_audit'");
+        $sqlReady = (bool) ($check && $check->num_rows > 0);
+        if ($check) {
+            $check->close();
+        }
+    }
+    if (!$sqlReady) {
+        return;
+    }
+
+    $userId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+    $username = isset($_SESSION['username']) ? (string) $_SESSION['username'] : null;
+    $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+
+    $stmt = $conn->prepare('INSERT INTO visitor_audit (visitor_id, field_name, old_value, new_value, user_id, username, ip) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    if (!$stmt) {
+        return;
+    }
+    $stmt->bind_param('issssis', $visitorId, $field, $oldString, $newString, $userId, $username, $ip);
+    $stmt->execute();
+    $stmt->close();
+}
+
+/**
+ * ثبت تغییرات فیلدهای حساس یک رکورد نسبت به مقادیر قبلی آن در دیتابیس.
+ */
+function audit_visitor_changes(mysqli $conn, int $visitorId, array $newValues, array $fields): void
+{
+    $stmt = $conn->prepare('SELECT * FROM visitors WHERE id = ? LIMIT 1');
+    if (!$stmt) {
+        return;
+    }
+    $stmt->bind_param('i', $visitorId);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $before = $result ? $result->fetch_assoc() : null;
+    $stmt->close();
+    if (!$before) {
+        return;
+    }
+
+    foreach ($fields as $field) {
+        if (!array_key_exists($field, $newValues)) {
+            continue;
+        }
+        audit_log_change($conn, $visitorId, $field, $before[$field] ?? null, $newValues[$field]);
     }
 }
 
