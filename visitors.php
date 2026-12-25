@@ -12,34 +12,9 @@ require_once 'jdf.php';
 require_once 'version.php';
 require_once 'helpers.php';
 
-$today = date('Y-m-d');
-$initial_visitors_today = [];
-$initial_visitors_previous_days = [];
-$initial_select_cols = "main_view.*, (
-    SELECT COUNT(*) FROM visitors v
-    WHERE v.entry_date = main_view.entry_date
-    AND (v.entry_time < main_view.entry_time
-         OR (v.entry_time = main_view.entry_time AND v.id <= main_view.id))
-) as daily_index";
-
-$stmt_initial_today = $conn->prepare("SELECT $initial_select_cols FROM visitors main_view WHERE entry_date = ? ORDER BY entry_time DESC, id DESC");
-if ($stmt_initial_today) {
-    $stmt_initial_today->bind_param("s", $today);
-    $stmt_initial_today->execute();
-    $result = $stmt_initial_today->get_result();
-    while ($row = $result->fetch_assoc()) $initial_visitors_today[] = $row;
-    $stmt_initial_today->close();
-}
-
-$stmt_initial_prev = $conn->prepare("SELECT $initial_select_cols FROM visitors main_view WHERE entry_date < ? AND exit_time IS NULL ORDER BY entry_time DESC, id DESC");
-if ($stmt_initial_prev) {
-    $stmt_initial_prev->bind_param("s", $today);
-    $stmt_initial_prev->execute();
-    $result = $stmt_initial_prev->get_result();
-    while ($row = $result->fetch_assoc()) $initial_visitors_previous_days[] = $row;
-    $stmt_initial_prev->close();
-}
-
+// جدول مراجعین از api.php?action=fetch_visitors با صفحه‌بندی پر می‌شود.
+// کوئری‌های بی‌سقف قبلی نتیجه‌شان هرگز استفاده نمی‌شد و رکوردهای حذف‌نرم‌شده
+// را هم می‌خواندند؛ حذف شدند تا هر بازدید، تمام جدول را نخواند.
 $initial_carwash_alerts = getCarwashAlerts($conn);
 
 $conn->close();
@@ -638,8 +613,6 @@ $conn->close();
 </style>
 
 <script>
-    const initialVisitorsToday = <?php echo json_encode($initial_visitors_today ?? []); ?>;
-    const initialVisitorsPreviousDays = <?php echo json_encode($initial_visitors_previous_days ?? []); ?>;
     (function() {
         const initialAlerts = <?php echo json_encode($initial_carwash_alerts, JSON_UNESCAPED_UNICODE); ?>;
         window.__carwashAlerts = initialAlerts;
