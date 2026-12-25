@@ -1,19 +1,163 @@
-# NCP Rebuild
+# سامانه پارکینگ VIP بیمارستان نیکان
 
-The application remains compatible with existing pages and AJAX action names.
+سامانه ثبت و مدیریت مراجعین پارکینگ: ورود و خروج خودرو، کارت VIP، هشدار کارواش، گزارش‌گیری، خروجی اکسل، داشبورد مدیریتی، دفترچه تلفن بخش‌ها و جستجوی جامع در تاریخچه.
 
-## Deployment
+رابط کاربری کاملاً فارسی و راست‌به‌چپ است و روی سرورهای محلی سبک اجرا می‌شود. چیدمان صفحه برای نمایشگر دسکتاپ طراحی شده است.
 
-1. Back up the application directory and existing database, if any.
-2. Open `install.php` once and enter the database credentials. It creates the database, tables, indexes, and the initial `ncp` administrator without requiring `database.sql`. For a local MariaDB socket installation, leave the socket field blank for automatic detection or provide its path.
-3. For an older installation, use `migrations/001_rebuild_schema.sql` instead of a fresh install.
-4. Set `NCP_LICENSE_SECRET` in the server environment before production deployment. The legacy default remains only for compatibility.
-5. Generate licenses from the command line only: `php gl.php 2030-01-01`.
+---
 
-## Rebuilt Guarantees
+## پیش‌نیازها
 
-- Existing visitor, phone directory, carwash, Excel, dashboard, and plate-history actions still route through `index.php`.
-- Authenticated requests receive a 14-hour sliding session timeout.
-- State-changing form and AJAX requests require a CSRF token.
-- Visitor card assignment remains exclusive while the visitor is active.
-- Carwash columns are now part of the official schema instead of being implicit runtime requirements.
+- **PHP** — در محیط عملیاتی نسخه ۸.۲ آزموده شده است.
+- **MySQL یا MariaDB**
+- **وب‌سرور** — Apache، Nginx یا سرور داخلی PHP. ریشه سند باید همین پوشه باشد.
+
+این پروژه مستقل است و به سامانه کارواش که در مخزن جداگانه قرار دارد وابسته نیست.
+
+---
+
+## نصب
+
+1. پوشه پروژه را در محل سرو وب قرار دهید.
+
+2. تنظیمات اتصال دیتابیس از متغیر محیطی یا فایل `includes/local-config.php` خوانده می‌شود:
+
+   | متغیر | پیش‌فرض | توضیح |
+   |---|---|---|
+   | `NCP_DB_HOST` | `localhost` | میزبان دیتابیس |
+   | `NCP_DB_PORT` | `3306` | پورت اتصال |
+   | `NCP_DB_NAME` | `ncp` | نام دیتابیس |
+   | `NCP_DB_USER` | `root` | نام کاربری |
+   | `NCP_DB_PASSWORD` | خالی | رمز عبور |
+   | `NCP_DB_SOCKET` | خالی | مسیر سوکت؛ برای نصب محلی MariaDB خالی بگذارید تا خودکار کشف شود |
+   | `NCP_LICENSE_SECRET` | `NCP2026` | کلید امضای لایسنس |
+
+   فایل نمونه: `includes/local-config.php` (در git نگه‌داری نمی‌شود).
+
+3. آدرس `install.php` را یک بار در مرورگر باز کنید. دیتابیس، جدول‌ها، ایندکس‌ها و کاربر ادمین اولیه ساخته می‌شود.
+
+4. برای نصب‌های قدیمی، به‌جای نصب تازه این دو فایل را به ترتیب اجرا کنید: `migrations/001_rebuild_schema.sql` و سپس `migrations/002_audit_and_carwash.sql`.
+
+5. **فایل `install.php` را پس از نصب پاک کنید.**
+
+---
+
+## نقش‌های کاربری
+
+| نقش | دسترسی |
+|---|---|
+| `user` | ثبت و ویرایش مراجع، خروج، جستجو، داشبورد، دفترچه تلفن، خروجی اکسل |
+| `admin` | همه موارد بالا به‌علاوه مدیریت کاربران و افزودن کاربر |
+
+نشست کاری با تایم‌اوت کشویی ۱۴ ساعته مدیریت می‌شود.
+
+---
+
+## بخش‌های سامانه
+
+| صفحه | کاربرد |
+|---|---|
+| `index.php` | ثبت و ویرایش مراجع، فیلترها، خروجی اکسل |
+| `dashboard.php` | آمار امروز، نمودارها، مشتریان بازگشتی |
+| `search_page.php` | جستجوی جامع در تاریخچه |
+| `phone_numbers.php` | دفترچه تلفن بخش‌ها |
+| `visitors.php` | لیست مراجعین با صفحه‌بندی |
+| `help.php` | راهنمای جامع درون‌برنامه |
+| `manage_users.php` و `add_user.php` | مدیریت کاربران (فقط ادمین) |
+| `change_username.php` و `change_password.php` | تنظیمات حساب کاربری |
+| `optimize_indexes.php` | ساخت ایندکس‌های عملکردی |
+| `cache_reset.php` | پاک‌سازی کش |
+
+---
+
+## ویژگی‌های کلیدی
+
+**کارت VIP** — هر کارت در هر لحظه فقط به یک مراجع فعال تعلق دارد و تخصیص با قفل تراکنشی در برابر ورود هم‌زمان محافظت می‌شود. با ثبت خروج، کارت خودکار آزاد می‌گردد.
+
+**هشدار کارواش** — از همان لحظه فعال‌سازی نمایش داده می‌شود و هر ۳۰ ثانیه تازه می‌گردد. سطح و رنگ با گذشت زمان تغییر می‌کند: خاکستری از لحظه ثبت، آبی از ۳۰ دقیقه، سبز از ۶۰، زرد از ۷۵، نارنجی از ۹۰ و قرمز از ۱۰۵ دقیقه.
+
+**حذف نرم** — حذف مراجع، رکورد را نابود نمی‌کند؛ ستون `deleted_at` نوشته می‌شود و رکورد از همه لیست‌ها، گزارش‌ها و خروجی‌ها کنار می‌رود. دلیل: گزارش مالی و ردپای ممیزی به این داده وابسته‌اند.
+
+**ممیزی** — تغییر تاریخ‌های ورود و خروج، مبلغ، شیوه پرداخت، شماره کارت و وضعیت کارواش با نام کاربری و IP در جدول `visitor_audit` ثبت می‌شود.
+
+**محدودیت تلاش ورود** — پنج تلاش ناموفق در پنجره یک دقیقه‌ای، ورود را یک دقیقه قفل می‌کند. شمارش بر پایه ترکیب نام کاربری و IP است و در جدول `login_attempts` نگه‌داری می‌شود.
+
+**امنیت درخواست‌ها** — همه درخواست‌های تغییردهنده فرم و AJAX به توکن CSRF نیاز دارند. پیام خطای دیتابیس به کاربر نشان داده نمی‌شود و فقط در گزارش خطای سرور ثبت می‌گردد.
+
+---
+
+## ساختار پروژه
+
+```
+index.php و dashboard.php و ...   صفحات ریشه
+includes/      اتصال دیتابیس، احراز هویت، CSRF، ممیزی و اسکیمای زمان اجرا
+js/            اسکریپت‌های صفحه، تقویم شمسی، قالب پلاک و نمودارها
+css/           استایل، فونت و تاریخ‌پیکر شمسی
+migrations/    مهاجرت اسکیما
+scripts/       پشتیبان‌گیری و وب‌کرون
+tests/         تست دود
+font/          فونت و آیکون
+img/           تصاویر و لوگو
+```
+
+---
+
+## پشتیبان‌گیری
+
+فایل پشتیبان شامل ساختار و داده همه جدول‌ها است و با ابزار جانبی مثل `mysqldump` کار نمی‌کند؛ خود سامانه آن را با PHP می‌سازد.
+
+**اجرای دستی:**
+
+```
+php scripts/backup.php
+```
+
+پارامترها: `--keep=60` تعداد نسخه‌های نگه‌داشته‌شده (پیش‌فرض ۳۰)، `--dir=مسیر` پوشه خروجی، `--quiet` خروجی کم.
+
+**اجرای روزانه خودکار:**
+
+```
+scripts/cron.php?token=TOKEN
+```
+
+وب‌کرونی خودمهار است: اگر از آخرین اجرا کمتر از بازه (پیش‌فرض ۲۴ ساعت) گذشته باشد بی‌دردردسر خارج می‌شود. `interval` بازه را به ثانیه تعیین می‌کند و `force=1` اجرا را اجباری می‌کند. وضعیت در `backups/.last-auto-run` و گزارش در `backups/auto.log` نگه‌داری می‌شود.
+
+توکن در اولین اجرای خط فرمان ساخته و یک بار نمایش داده می‌شود و در `backups/.backup-token` می‌ماند. **این توکن را در جایی عمومی قرار ندهید**؛ برای تعویض، فایل را پاک کنید تا توکن تازه ساخته شود.
+
+---
+
+## لایسنس
+
+اعتبار سامانه از فایل `license.key` خوانده می‌شود. تاریخ انقضا با امضای SHA-256 و کلید `NCP_LICENSE_SECRET` محافظت می‌شود. ساخت کلید فقط از خط فرمان:
+
+```
+php gl.php 2030-01-01
+```
+
+مقدار پیش‌فرض کلید فقط برای سازگاری است. **در محیط عملیاتی `NCP_LICENSE_SECRET` را تنظیم کنید**؛ در غیر این صورت هر کسی می‌تواند برای خودش لایسنس بسازد.
+
+---
+
+## تست
+
+```
+BASE_URL=http://127.0.0.1:8000/ncp/ NCP_USER=ncp NCP_PASS=رمز bash tests/smoke.sh
+```
+
+تست دود مسیرهای حساس را بررسی می‌کند: باز شدن صفحه ورود، ریدایرکت دسترسی ناشناس، ورود با حساب واقعی، پاسخ JSON از `fetch_visitors` و `fetch_occupied_cards`، رد شدن ساعت خروج قبل از ورود، و رد شدن مبلغ پرداختی منفی.
+
+بدون `NCP_PASS` فقط بررسی‌های عمومی اجرا می‌شوند. اگر `BASE_URL` تعیین نشود، خودش `php -S` روی پورت 8123 بالا می‌آورد.
+
+---
+
+## نکات امنیتی
+
+- رمز دیتابیس و کلید لایسنس را در متغیر محیطی بگذارید، نه در کد.
+- فایل `install.php` را پس از نصب پاک کنید.
+- `includes/local-config.php` و `license.key` در git نگه‌داری نمی‌شوند.
+
+---
+
+## مجوز
+
+این پروژه برای استفاده در پارکینگ بیمارستان نیکان منتشر شده است. برای استفاده تجاری یا سفارشی‌سازی با نگه‌دارنده مخزن در تماس باشید.
