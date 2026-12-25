@@ -132,12 +132,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $carwash_status = $carwashRow['carwash_status'];
                 }
+
+                // مبنای شمارش کارواش همیشه ساعت ورود رکورد است.
+                // اگر کاربر ساعت ورود را دستی عقب یا جلو ببرد، زمان شروع کارواش
+                // باید با همان مقدار همگام شود تا هشدار با زمان درست شمرده شود.
                 $carwash_started_at = $carwashRow['carwash_started_at'] ?? null;
-                if ($carwash_status === 'pending' && empty($carwash_started_at)) {
+                if ($carwash_status === 'pending') {
                     $carwash_started_at = $entry_time;
+                } elseif (empty($carwash_started_at)) {
+                    $carwash_started_at = null;
                 }
 
-                $sql = "UPDATE visitors SET name=?, phone=?, car_info=?, plate=?, service_type=?, payment_method=?, paid_amount=?, card_number=?, entry_time=?, exit_time=?, notes=?, entry_date=?, carwash_status=?, carwash_started_at=? WHERE id=?";
+                // اگر ساعت ورود تغییر کرده باشد، تعویق و نادیده‌گرفتن قبلی هشدار پاک می‌شود
+                // تا هشدار بر اساس زمان تازه دوباره محاسبه و نمایش داده شود.
+                $entryChanged = trim((string) ($carwashRow['carwash_started_at'] ?? '')) !== trim((string) $entry_time);
+                $resetAlertSql = $entryChanged
+                    ? ", carwash_postponed_until = NULL, carwash_dismissed = 0"
+                    : "";
+
+                $sql = "UPDATE visitors SET name=?, phone=?, car_info=?, plate=?, service_type=?, payment_method=?, paid_amount=?, card_number=?, entry_time=?, exit_time=?, notes=?, entry_date=?, carwash_status=?, carwash_started_at=?{$resetAlertSql} WHERE id=?";
                 $stmt = $conn->prepare($sql);
                 $stmt->bind_param("ssssssdsssssssi", $name, $phone, $car_info, $plate, $service_type, $payment_method, $paid_amount, $card_number, $entry_time, $exit_time, $notes, $entry_date, $carwash_status, $carwash_started_at, $visitor_id);
             } else {

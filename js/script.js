@@ -273,7 +273,17 @@ function initMainPage() {
         }
 
         // وضعیت کارواش به صورت فیلد صریح ارسال می‌شود؛ نسخه‌های قدیمی هنوز به یادداشت نگاه می‌کنند
-        formData.set('carwash_toggle', carwashToggle && carwashToggle.checked ? '1' : '0');
+        const carwashOn = !!(carwashToggle && carwashToggle.checked);
+        formData.set('carwash_toggle', carwashOn ? '1' : '0');
+
+        // وقتی کلید کارواش روشن است، عبارت «کارواش» در توضیحات هم درج می‌شود
+        // تا کاربر آن را در لیست ببیند و نسخه‌های قدیمی هم تشخیص دهند.
+        if (carwashOn) {
+            const currentNotes = String(formData.get('notes') || '');
+            if (currentNotes.indexOf('کارواش انجام شد') === -1 && currentNotes.indexOf('کارواش') === -1) {
+                formData.set('notes', currentNotes ? currentNotes + ' | کارواش' : 'کارواش');
+            }
+        }
 
         try {
             const response = await fetch('index.php', { method: 'POST', body: addCsrfToken(formData) });
