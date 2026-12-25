@@ -455,7 +455,11 @@ function initMainPage() {
                 row.innerHTML = `
                     <td>${index + 1}</td>
                     <td>${escapeHTML(alert.name || '-')}</td>
-                    <td dir="ltr">${escapeHTML(alert.plate || 'بدون پلاک')}</td>
+                    <td>${alert.plate
+                        ? (window.NCPVisitorRow?.formatPlate
+                            ? window.NCPVisitorRow.formatPlate(alert.plate)
+                            : escapeHTML(alert.plate))
+                        : 'بدون پلاک'}</td>
                     <td>${escapeHTML(alert.car_info || '-')}</td>
                     <td dir="ltr">${escapeHTML(alert.entry_time || '-')}</td>
                     <td>${durationText}</td>
