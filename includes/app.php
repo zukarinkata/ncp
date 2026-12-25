@@ -189,6 +189,7 @@ function ensure_runtime_schema(mysqli $conn): void
         'carwash_dismissed'       => 'TINYINT(1) NOT NULL DEFAULT 0',
         'carwash_status'          => "VARCHAR(20) NOT NULL DEFAULT 'none'",
         'carwash_started_at'      => 'DATETIME DEFAULT NULL',
+        'deleted_at'              => 'DATETIME DEFAULT NULL',
     ];
 
     foreach ($requiredColumns as $column => $definition) {

@@ -30,6 +30,7 @@ function getCarwashAlerts($conn) {
             FROM visitors 
             WHERE carwash_status = 'pending'
             AND exit_time IS NULL
+            AND deleted_at IS NULL
             AND (carwash_dismissed = 0 OR carwash_dismissed IS NULL)
             AND (carwash_postponed_until IS NULL OR carwash_postponed_until <= NOW())
             ORDER BY carwash_started_at ASC, entry_time ASC";
@@ -39,38 +40,51 @@ function getCarwashAlerts($conn) {
     $alerts = [];
     while ($row = $result->fetch_assoc()) {
         $entryTime = strtotime($row['carwash_started_at'] ?: $row['entry_time']);
-        $minutesElapsed = (time() - $entryTime) / 60;
-        if ($minutesElapsed >= 60) {
-            $minutes = round($minutesElapsed);
-            if ($minutes >= 105) {
-                $level = 4;
-                $color = 'red';
-                $message = 'بیش از ۱ ساعت و ۴۵ دقیقه - اقدام فوری لازم است';
-            } elseif ($minutes >= 90) {
-                $level = 3;
-                $color = 'orange';
-                $message = 'بیش از ۱ ساعت و ۳۰ دقیقه - بررسی نهایی لازم است';
-            } elseif ($minutes >= 75) {
-                $level = 2;
-                $color = 'yellow';
-                $message = 'بیش از ۱ ساعت و ۱۵ دقیقه - کارواش آماده نشده';
-            } else {
-                $level = 1;
-                $color = 'green';
-                $message = 'بیش از ۱ ساعت گذشته - آماده شدن کارواش را چک کنید';
-            }
-            $alerts[] = [
-                'id' => $row['id'],
-                'name' => $row['name'],
-                'car_info' => $row['car_info'],
-                'plate' => $row['plate'],
-                'entry_time' => $row['entry_time'],
-                'message' => $message,
-                'level' => $level,
-                'color' => $color,
-                'minutes' => $minutes
-            ];
+        if ($entryTime === false) {
+            $entryTime = time();
         }
+        $minutesElapsed = max(0, (time() - $entryTime) / 60);
+        $minutes = (int) round($minutesElapsed);
+
+        // هشدار از همان لحظه فعال شدن کارواش نمایش داده می‌شود؛
+        // سطح و رنگ بر اساس زمان سپری‌شده تعیین می‌گردد، نه با پنهان‌کردن هشدار.
+        if ($minutes >= 105) {
+            $level = 4;
+            $color = 'red';
+            $message = 'بیش از ۱ ساعت و ۴۵ دقیقه - اقدام فوری لازم است';
+        } elseif ($minutes >= 90) {
+            $level = 3;
+            $color = 'orange';
+            $message = 'بیش از ۱ ساعت و ۳۰ دقیقه - بررسی نهایی لازم است';
+        } elseif ($minutes >= 75) {
+            $level = 2;
+            $color = 'yellow';
+            $message = 'بیش از ۱ ساعت و ۱۵ دقیقه - کارواش آماده نشده';
+        } elseif ($minutes >= 60) {
+            $level = 1;
+            $color = 'green';
+            $message = 'بیش از ۱ ساعت گذشته - آماده شدن کارواش را چک کنید';
+        } elseif ($minutes >= 30) {
+            $level = 1;
+            $color = 'blue';
+            $message = 'کارواش در جریان است - ' . $minutes . ' دقیقه گذشته';
+        } else {
+            $level = 0;
+            $color = 'gray';
+            $message = 'به کارواش ارسال شد - ' . $minutes . ' دقیقه گذشته';
+        }
+
+        $alerts[] = [
+            'id' => $row['id'],
+            'name' => $row['name'],
+            'car_info' => $row['car_info'],
+            'plate' => $row['plate'],
+            'entry_time' => $row['entry_time'],
+            'message' => $message,
+            'level' => $level,
+            'color' => $color,
+            'minutes' => $minutes
+        ];
     }
     $stmt->close();
     return $alerts;

@@ -617,6 +617,11 @@ function initMainPage() {
 
         checkCarwashAlerts();
         scheduleNextPoll();
+
+        // نشانگر هشدار کارواش هر ۳۰ ثانیه تازه می‌شود تا اعلان بدون رفرش صفحه ظاهر شود
+        if (!window.__carwashAlertTimer) {
+            window.__carwashAlertTimer = setInterval(checkCarwashAlerts, 30000);
+        }
     }
 
     document.addEventListener('click', (e) => {

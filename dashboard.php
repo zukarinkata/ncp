@@ -29,7 +29,7 @@ $yesterday = date('Y-m-d', strtotime('-1 day'));
 // تاریخ مرجع برای کارت‌های «امروز»
 // اگر سامانه چند روز استفاده نشده باشد، کارت‌ها صفر می‌شوند و کاربر فکر می‌کند داده ندارد.
 // پس اگر امروز رکوردی نبود، آخرین روز دارای داده به عنوان مرجع استفاده می‌شود و در صفحه اعلام می‌شود.
-$latest_date_query = $conn->query("SELECT MAX(entry_date) AS latest FROM visitors");
+$latest_date_query = $conn->query("SELECT MAX(entry_date) AS latest FROM visitors WHERE deleted_at IS NULL");
 $latest_entry_date = $latest_date_query ? (string) ($latest_date_query->fetch_assoc()['latest'] ?? '') : '';
 $stats_date = $today;
 $stats_date_is_today = true;
@@ -52,7 +52,7 @@ $stats_query = $conn->prepare("SELECT
     SUM(CASE WHEN payment_method = ? AND entry_date = ? THEN 1 ELSE 0 END) as unpaid_count,
     SUM(CASE WHEN entry_date = ? THEN 1 ELSE 0 END) as total_yesterday,
     SUM(CASE WHEN entry_date = ? THEN paid_amount ELSE 0 END) as income_yesterday
-FROM visitors");
+FROM visitors WHERE deleted_at IS NULL");
 $stats_query->bind_param("sssssss", $stats_date, $stats_date, $stats_date, $unpaidPaymentMethod, $stats_date, $stats_yesterday, $stats_yesterday);
 $stats_query->execute();
 $stats = $stats_query->get_result()->fetch_assoc();
@@ -70,21 +70,21 @@ $visitorChange = $total_today - $total_yesterday;
 $incomeChange  = $total_income - $income_yesterday;
 
 // Average duration + repeat customers (combined)
-$avg_query = $conn->prepare("SELECT AVG(TIMESTAMPDIFF(MINUTE, entry_time, exit_time)) as avg_min FROM visitors WHERE entry_date = ? AND exit_time IS NOT NULL");
+$avg_query = $conn->prepare("SELECT AVG(TIMESTAMPDIFF(MINUTE, entry_time, exit_time)) as avg_min FROM visitors WHERE deleted_at IS NULL AND entry_date = ? AND exit_time IS NOT NULL");
 $avg_query->bind_param("s", $stats_date);
 $avg_query->execute();
 $avgMin = $avg_query->get_result()->fetch_assoc()['avg_min'] ?? 0;
 $avg_query->close();
 $avgHours = round($avgMin / 60, 1);
 
-$repeat_query = $conn->prepare("SELECT COUNT(*) as cnt FROM (SELECT plate, COUNT(*) as visits FROM visitors WHERE entry_date >= DATE_FORMAT(?, '%Y-%m-01') AND plate != '' GROUP BY plate HAVING visits > 1) as repeats");
+$repeat_query = $conn->prepare("SELECT COUNT(*) as cnt FROM (SELECT plate, COUNT(*) as visits FROM visitors WHERE deleted_at IS NULL AND entry_date >= DATE_FORMAT(?, '%Y-%m-01') AND plate != '' GROUP BY plate HAVING visits > 1) as repeats");
 $repeat_query->bind_param("s", $stats_date);
 $repeat_query->execute();
 $repeatCustomers = (int)($repeat_query->get_result()->fetch_assoc()['cnt'] ?? 0);
 $repeat_query->close();
 
 // Combined service + payment stats (1 query instead of 2)
-$combined_stats = $conn->prepare("SELECT service_type, payment_method, COUNT(id) as cnt FROM visitors WHERE entry_date = ? GROUP BY service_type, payment_method");
+$combined_stats = $conn->prepare("SELECT service_type, payment_method, COUNT(id) as cnt FROM visitors WHERE deleted_at IS NULL AND entry_date = ? GROUP BY service_type, payment_method");
 $combined_stats->bind_param("s", $stats_date);
 $combined_stats->execute();
 $cs_result = $combined_stats->get_result();
@@ -100,7 +100,7 @@ $combined_stats->close();
 
 // درآمد ۳۰ روز
 $last30Income = []; $last30Dates = [];
-$income30 = $conn->prepare("SELECT entry_date, SUM(paid_amount) as total FROM visitors WHERE entry_date >= DATE_SUB(?, INTERVAL 30 DAY) GROUP BY entry_date ORDER BY entry_date ASC");
+$income30 = $conn->prepare("SELECT entry_date, SUM(paid_amount) as total FROM visitors WHERE deleted_at IS NULL AND entry_date >= DATE_SUB(?, INTERVAL 30 DAY) GROUP BY entry_date ORDER BY entry_date ASC");
 $income30->bind_param("s", $today);
 $income30->execute();
 $income30_result = $income30->get_result();
@@ -113,7 +113,7 @@ $last30DatesJalali = array_map(fn($gDate) => convertToJalali($gDate, 'Y/m/d'), $
 
 // ورودی ساعتی
 $hourlyEntries = array_fill(0, 24, 0);
-$hourly = $conn->prepare("SELECT HOUR(entry_time) as h, COUNT(*) as cnt FROM visitors WHERE entry_date = ? GROUP BY h");
+$hourly = $conn->prepare("SELECT HOUR(entry_time) as h, COUNT(*) as cnt FROM visitors WHERE deleted_at IS NULL AND entry_date = ? GROUP BY h");
 $hourly->bind_param("s", $stats_date);
 $hourly->execute();
 $hourly_result = $hourly->get_result();
@@ -131,7 +131,7 @@ for ($i = 6; $i >= 0; $i--) {
 
 // کوئری با استفاده از IN برای دریافت آمار دقیق بر اساس تاریخ واقعی
 $placeholders = implode(',', array_fill(0, 7, '?'));
-$stmt = $conn->prepare("SELECT entry_date, COUNT(*) as cnt FROM visitors WHERE entry_date IN ($placeholders) GROUP BY entry_date");
+$stmt = $conn->prepare("SELECT entry_date, COUNT(*) as cnt FROM visitors WHERE deleted_at IS NULL AND entry_date IN ($placeholders) GROUP BY entry_date");
 $stmt->bind_param(str_repeat('s', 7), ...$weekDatesGregorian);
 $stmt->execute();
 $result = $stmt->get_result();

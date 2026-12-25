@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS visitors (
     carwash_dismissed TINYINT(1) NOT NULL DEFAULT 0,
     carwash_status VARCHAR(20) NOT NULL DEFAULT 'none',
     carwash_started_at DATETIME DEFAULT NULL,
+    deleted_at DATETIME DEFAULT NULL,
     entry_date DATE NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

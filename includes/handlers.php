@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->begin_transaction();
         try {
             if ($service_type === 'پارک توسط راننده' && !empty($card_number) && empty($exit_time)) {
-                $checkCardSql = "SELECT id FROM visitors WHERE card_number = ? AND exit_time IS NULL";
+                $checkCardSql = "SELECT id FROM visitors WHERE card_number = ? AND exit_time IS NULL AND deleted_at IS NULL";
                 if ($visitor_id) $checkCardSql .= " AND id != ?";
                 $checkCardSql .= " LIMIT 1 FOR UPDATE";
                 $checkStmt = $conn->prepare($checkCardSql);
@@ -211,7 +211,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $likeClauses[] = "$normalizedColumn LIKE ?";
             $bindValues[] = $variant . '%';
         }
-        $sql = "SELECT name, phone, car_info, plate FROM visitors WHERE (" . implode(' OR ', $likeClauses) . ") ORDER BY id DESC LIMIT 1";
+        $sql = "SELECT name, phone, car_info, plate FROM visitors WHERE " . implode(' OR ', $likeClauses) . " AND deleted_at IS NULL ORDER BY id DESC LIMIT 1";
         $stmt = $conn->prepare($sql);
         if ($stmt) {
             $stmt->bind_param(str_repeat('s', count($bindValues)), ...$bindValues);
@@ -242,7 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // فیلترهای اختیاری: خروجی اکسل همان چیزی است که کاربر در صفحه می‌بیند
         $sql = "SELECT id, name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes
-                FROM visitors WHERE entry_date BETWEEN ? AND ?";
+                FROM visitors WHERE deleted_at IS NULL AND entry_date BETWEEN ? AND ?";
         $params = [$start_date, $end_date];
         $types  = 'ss';
 
@@ -370,12 +370,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Content-Type: application/json');
         if (isset($_POST['id']) && is_numeric($_POST['id'])) {
             $id = $_POST['id'];
-            $stmt = $conn->prepare("DELETE FROM visitors WHERE id = ?");
+            // حذف نرم: رکورد از لیست‌ها بیرون می‌رود ولی داده و ردپای ممیزی می‌ماند
+            $stmt = $conn->prepare("UPDATE visitors SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL");
             $stmt->bind_param("i", $id);
             if ($stmt->execute()) {
+                audit_log_change($conn, (int) $id, 'deleted_at', null, date('Y-m-d H:i:s'));
                 echo json_encode(['status' => 'success', 'message' => 'مراجعه کننده با موفقیت حذف شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در حذف: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
+                error_log('NCP delete_visitor error: ' . $stmt->error);
+                echo json_encode(['status' => 'error', 'message' => 'حذف رکورد با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
@@ -422,7 +425,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 audit_log_change($conn, $id, 'exit_time', $entryRow['exit_time'], $exit_time);
                 echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت ثبت و کارت آزاد شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در ثبت خروج: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
+                error_log('NCP register_exit error: ' . $stmt->error);
+                echo json_encode(['status' => 'error', 'message' => 'ثبت خروج با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
@@ -448,7 +452,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 audit_log_change($conn, $id, 'exit_time', $oldRow['exit_time'] ?? null, null);
                 echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت لغو شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در لغو خروج: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
+                error_log('NCP cancel_exit error: ' . $stmt->error);
+                echo json_encode(['status' => 'error', 'message' => 'لغو خروج با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
@@ -480,7 +485,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stmt->execute()) {
             echo json_encode(['status' => 'success', 'message' => 'شماره تلفن با موفقیت ذخیره شد.'], JSON_UNESCAPED_UNICODE);
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'خطا در ذخیره شماره تلفن: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
+            error_log('NCP save_phone_number error: ' . $stmt->error);
+            echo json_encode(['status' => 'error', 'message' => 'ذخیره شماره تلفن با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
         }
         $stmt->close();
         exit();
@@ -496,7 +502,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($stmt->execute()) {
                 echo json_encode(['status' => 'success', 'message' => 'شماره تلفن با موفقیت حذف شد.'], JSON_UNESCAPED_UNICODE);
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'خطا در حذف شماره تلفن: ' . $stmt->error], JSON_UNESCAPED_UNICODE);
+                error_log('NCP delete_phone_number error: ' . $stmt->error);
+                echo json_encode(['status' => 'error', 'message' => 'حذف شماره تلفن با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
             }
             $stmt->close();
         } else {
@@ -623,7 +630,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $end_date = trim($_GET['end_date'] ?? '');
 
         // Build filter conditions (without daily_index)
-        $sql_filter = "";
+        // رکوردهای حذف‌نرم‌شده هرگز در لیست‌ها نمایش داده نمی‌شوند.
+        $sql_filter = " AND deleted_at IS NULL";
         $params = [];
         $types = '';
         if (!empty($start_date) && !empty($end_date)) {
@@ -862,7 +870,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $searchWildcard = '%' . $searchTerm . '%';
         $sql = "SELECT id, name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes 
                 FROM visitors 
-                WHERE name LIKE ? OR phone LIKE ? OR car_info LIKE ? OR plate LIKE ? OR notes LIKE ? OR card_number LIKE ?
+                WHERE deleted_at IS NULL AND (name LIKE ? OR phone LIKE ? OR car_info LIKE ? OR plate LIKE ? OR notes LIKE ? OR card_number LIKE ?)
                 ORDER BY entry_time DESC LIMIT 100";
         $stmt = $conn->prepare($sql);
         $stmt->bind_param("ssssss", $searchWildcard, $searchWildcard, $searchWildcard, $searchWildcard, $searchWildcard, $searchWildcard);
@@ -897,7 +905,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         header('Content-Type: application/json');
         $stmt = $conn->prepare("SELECT id, name, plate, car_info, card_number, entry_time
                                 FROM visitors
-                                WHERE card_number IS NOT NULL AND card_number <> '' AND exit_time IS NULL
+                                WHERE card_number IS NOT NULL AND card_number <> '' AND exit_time IS NULL AND deleted_at IS NULL
                                 ORDER BY entry_time ASC");
         $stmt->execute();
         $result = $stmt->get_result();
@@ -915,7 +923,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         header('Content-Type: application/json');
         $card_number = $_GET['card_number'] ?? '';
         $current_id = $_GET['current_id'] ?? 0;
-        $stmt = $conn->prepare("SELECT id FROM visitors WHERE card_number = ? AND exit_time IS NULL AND id != ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT id FROM visitors WHERE card_number = ? AND exit_time IS NULL AND id != ? AND deleted_at IS NULL LIMIT 1");
         $stmt->bind_param("si", $card_number, $current_id);
         $stmt->execute();
         $result = $stmt->get_result();

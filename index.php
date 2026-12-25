@@ -17,7 +17,7 @@ $stmt_initial_today = $conn->prepare("SELECT id, name, phone, car_info, plate, s
     WHERE v.entry_date = visitors.entry_date
     AND (v.entry_time < visitors.entry_time
          OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
-) as daily_index FROM visitors WHERE entry_date = ? ORDER BY entry_time DESC, id DESC");
+) as daily_index FROM visitors WHERE deleted_at IS NULL AND entry_date = ? ORDER BY entry_time DESC, id DESC");
 if ($stmt_initial_today) {
     $stmt_initial_today->bind_param("s", $today);
     $stmt_initial_today->execute();
@@ -31,7 +31,7 @@ $stmt_initial_prev = $conn->prepare("SELECT id, name, phone, car_info, plate, se
     WHERE v.entry_date = visitors.entry_date
     AND (v.entry_time < visitors.entry_time
          OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
-) as daily_index FROM visitors WHERE entry_date < ? AND exit_time IS NULL ORDER BY entry_time DESC, id DESC");
+) as daily_index FROM visitors WHERE deleted_at IS NULL AND entry_date < ? AND exit_time IS NULL ORDER BY entry_time DESC, id DESC");
 if ($stmt_initial_prev) {
     $stmt_initial_prev->bind_param("s", $today);
     $stmt_initial_prev->execute();
