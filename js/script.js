@@ -110,18 +110,6 @@ function initMainPage() {
     }
     setEntryTimeDefault();
 
-    // دکمه «الان»: ساعت ورود را صریحاً روی زمان فعلی می‌گذارد
-    const entryTimeNowBtn = document.getElementById('entry-time-now-btn');
-    if (entryTimeNowBtn) {
-        entryTimeNowBtn.addEventListener('click', () => {
-            setEntryTimeDefault();
-            if (window.JDP) JDP.setValue(exitTimeInput, JDP.getValue(exitTimeInput));
-            if (typeof Notyf !== 'undefined') {
-                new Notyf({duration: 2500, position: {x: 'left', y: 'bottom'}}).success('ساعت ورود روی زمان فعلی تنظیم شد');
-            }
-        });
-    }
-
     // === پر شدن خودکار ساعت خروج با زمان لحظه‌ای لمس/کلیک ===
     // مقدار realtime فقط وقتی نوشته می‌شود که کاربر در همین فرم دستی تغییرش نداده باشد
     // و آن را از لیست (حالت ویرایش) نگرفته باشد؛ یعنی مقدار دستی همیشه حفظ می‌شود.
@@ -374,6 +362,13 @@ function initMainPage() {
         occupiedClose.addEventListener('click', () => { occupiedPanel.style.display = 'none'; });
     }
     loadOccupiedCards();
+
+    // شمارنده کارت‌های اشغال هر ۳۰ ثانیه تازه می‌شود تا با ثبت ورود، خروج
+    // یا تغییر شماره کارت همگام بماند. اگر پنل باز باشد محتوای آن هم
+    // به‌روز می‌شود، ولی بدون باز بودن پنل هم شمارنده درست است.
+    if (!window.__occupiedCardsTimer) {
+        window.__occupiedCardsTimer = setInterval(loadOccupiedCards, 30000);
+    }
 
     // === Carwash Alerts System ===
     function refreshCarwashAlerts() {
