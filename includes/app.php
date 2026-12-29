@@ -206,6 +206,46 @@ function ensure_runtime_schema(mysqli $conn): void
         }
     }
 
+    // جدول تاریخچه تخصیص کارت — شماره کارت پس از خروج از visitors پاک می‌شود،
+    // ولی سابقه «این کارت امروز به چه کسانی داده شده» باید بماند.
+    $cardHistCheck = $conn->query("SHOW TABLES LIKE 'card_assignments'");
+    $hasCardHist = (bool) ($cardHistCheck && $cardHistCheck->num_rows > 0);
+    if ($cardHistCheck) {
+        $cardHistCheck->close();
+    }
+    if (!$hasCardHist) {
+        $conn->query("CREATE TABLE IF NOT EXISTS card_assignments (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            card_number VARCHAR(100) NOT NULL,
+            visitor_id INT NOT NULL,
+            name VARCHAR(255) DEFAULT NULL,
+            phone VARCHAR(50) DEFAULT NULL,
+            car_info VARCHAR(255) DEFAULT NULL,
+            plate VARCHAR(50) DEFAULT NULL,
+            payment_method VARCHAR(50) DEFAULT NULL,
+            paid_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            entry_time DATETIME DEFAULT NULL,
+            exit_time DATETIME DEFAULT NULL,
+            assigned_date DATE NOT NULL,
+            carwash_status VARCHAR(20) NOT NULL DEFAULT 'none',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_card_assign_card (card_number),
+            INDEX idx_card_assign_date (assigned_date),
+            INDEX idx_card_assign_visitor (visitor_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+        // پرکردن اولیه از کارت‌هایی که همین حالا نزد مراجعین هستند
+        $conn->query("INSERT INTO card_assignments
+                        (card_number, visitor_id, name, phone, car_info, plate,
+                         payment_method, paid_amount, entry_time, exit_time,
+                         assigned_date, carwash_status)
+                      SELECT TRIM(card_number), id, name, phone, car_info, plate,
+                             payment_method, paid_amount, entry_time, exit_time,
+                             COALESCE(entry_date, DATE(entry_time)), carwash_status
+                      FROM visitors
+                      WHERE card_number IS NOT NULL AND card_number <> '' AND deleted_at IS NULL");
+    }
+
     // جدول ردپای تغییرات
     $auditCheck = $conn->query("SHOW TABLES LIKE 'visitor_audit'");
     $hasAudit = (bool) ($auditCheck && $auditCheck->num_rows > 0);
@@ -237,6 +277,7 @@ function audit_log_change(mysqli $conn, int $visitorId, string $field, $oldValue
 {
     $oldString = $oldValue === null ? null : (string) $oldValue;
     $newString = $newValue === null ? null : (string) $newValue;
+
     if ($oldString === $newString) {
         return;
     }
@@ -403,6 +444,127 @@ function login_record_attempt(mysqli $conn, string $username, bool $successful):
     if (mt_rand(1, 20) === 1) {
         $conn->query("DELETE FROM login_attempts WHERE attempted_at < '" . date('Y-m-d H:i:s', time() - 604800) . "'");
     }
+}
+
+/**
+ * ثبت یا به‌روزرسانی تاریخچه تخصیص یک شماره کارت به مراجع.
+ * ردیفِ باز همان مراجع اگر وجود داشته باشد به‌روز می‌شود، وگرنه ردیف تازه ساخته می‌شود.
+ * این جدول مستقل از visitors است تا پاک‌شدن شماره کارت پس از خروج، سابقه را از بین نبرد.
+ */
+function card_history_assign(mysqli $conn, int $visitorId, string $cardNumber): void
+{
+    $cardNumber = trim($cardNumber);
+    if ($cardNumber === '' || $visitorId <= 0) {
+        return;
+    }
+
+    $check = $conn->query("SHOW TABLES LIKE 'card_assignments'");
+    $has = (bool) ($check && $check->num_rows > 0);
+    if ($check) {
+        $check->close();
+    }
+    if (!$has) {
+        return;
+    }
+
+    // اطلاعات مراجع از خود رکورد خوانده می‌شود تا تاریخچه همیشه با واقعیت هم‌خوان بماند
+    $src = $conn->prepare("SELECT name, phone, car_info, plate, payment_method, paid_amount,
+                                  entry_time, exit_time, entry_date, carwash_status
+                           FROM visitors WHERE id = ? LIMIT 1");
+    if (!$src) {
+        return;
+    }
+    $src->bind_param('i', $visitorId);
+    $src->execute();
+    $row = $src->get_result()->fetch_assoc();
+    $src->close();
+    if (!$row) {
+        return;
+    }
+
+    $name = $row['name'] ?? null;
+    $phone = $row['phone'] ?? null;
+    $carInfo = $row['car_info'] ?? null;
+    $plate = $row['plate'] ?? null;
+    $payment = $row['payment_method'] ?? null;
+    $paid = (float) ($row['paid_amount'] ?? 0);
+    $entry = $row['entry_time'] ?? null;
+    $exit = $row['exit_time'] ?? null;
+    $assignedDate = !empty($row['entry_date']) ? $row['entry_date'] : date('Y-m-d');
+    $carwash = $row['carwash_status'] ?? 'none';
+
+    // ردیف باز همین مراجع برای همین کارت؟
+    $find = $conn->prepare("SELECT id FROM card_assignments
+                            WHERE visitor_id = ? AND TRIM(card_number) = ?
+                            ORDER BY id DESC LIMIT 1");
+    if (!$find) {
+        return;
+    }
+    $find->bind_param('is', $visitorId, $cardNumber);
+    $find->execute();
+    $existing = $find->get_result()->fetch_assoc();
+    $find->close();
+
+    if ($existing) {
+        $id = (int) $existing['id'];
+        $up = $conn->prepare("UPDATE card_assignments
+                              SET name=?, phone=?, car_info=?, plate=?, payment_method=?,
+                                  paid_amount=?, entry_time=?, exit_time=?, assigned_date=?,
+                                  carwash_status=?
+                              WHERE id=?");
+        if (!$up) {
+            return;
+        }
+        $up->bind_param('sssssdssssi', $name, $phone, $carInfo, $plate, $payment,
+            $paid, $entry, $exit, $assignedDate, $carwash, $id);
+        $up->execute();
+        $up->close();
+        return;
+    }
+
+    $ins = $conn->prepare("INSERT INTO card_assignments
+                            (card_number, visitor_id, name, phone, car_info, plate,
+                             payment_method, paid_amount, entry_time, exit_time,
+                             assigned_date, carwash_status)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    if (!$ins) {
+        return;
+    }
+    $ins->bind_param('sisssssdssss', $cardNumber, $visitorId, $name, $phone, $carInfo,
+        $plate, $payment, $paid, $entry, $exit, $assignedDate, $carwash);
+    $ins->execute();
+    $ins->close();
+}
+
+/**
+ * بستن ردیف باز تاریخچه همان مراجع هنگام ثبت خروج.
+ * اگر ساعت خروج داده نشود، زمان فعلی ثبت می‌شود.
+ */
+function card_history_release(mysqli $conn, int $visitorId, ?string $exitTime = null): void
+{
+    if ($visitorId <= 0) {
+        return;
+    }
+
+    $check = $conn->query("SHOW TABLES LIKE 'card_assignments'");
+    $has = (bool) ($check && $check->num_rows > 0);
+    if ($check) {
+        $check->close();
+    }
+    if (!$has) {
+        return;
+    }
+
+    $when = $exitTime ?: date('Y-m-d H:i:s');
+    $stmt = $conn->prepare("UPDATE card_assignments
+                            SET exit_time = ?
+                            WHERE visitor_id = ? AND exit_time IS NULL");
+    if (!$stmt) {
+        return;
+    }
+    $stmt->bind_param('si', $when, $visitorId);
+    $stmt->execute();
+    $stmt->close();
 }
 
 app_boot_session();

@@ -1713,3 +1713,741 @@ body.dashboard-page, .container-fluid, .content-wrapper {
     }
     .logo-badge .logo-shine { display: none; }
 }
+
+/* ============================================================
+   کارت VIP — نمایش گرافیکی شماره کارت به‌جای متن ساده
+   ============================================================ */
+
+.vip-card {
+    --vip-gold-1: #f7d774;
+    --vip-gold-2: #c9a227;
+    --vip-gold-3: #8a6d1a;
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: space-between;
+    direction: ltr;
+    min-width: 92px;
+    padding: 7px 10px 6px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background:
+        linear-gradient(135deg, var(--vip-gold-1) 0%, var(--vip-gold-2) 48%, var(--vip-gold-3) 100%);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    color: #2b2100;
+    position: relative;
+    overflow: hidden;
+    line-height: 1.15;
+    vertical-align: middle;
+}
+
+/* نوار درخشش روی سطح کارت */
+.vip-card::after {
+    content: "";
+    position: absolute;
+    top: -60%;
+    left: -35%;
+    width: 55%;
+    height: 220%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: rotate(22deg);
+    pointer-events: none;
+}
+
+.vip-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+/* چیپ طلایی کوچک */
+.vip-card-chip {
+    width: 15px;
+    height: 11px;
+    border-radius: 2px;
+    background: linear-gradient(135deg, #fff3b0, #d4af37 60%, #a17c1a);
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    position: relative;
+    flex-shrink: 0;
+}
+
+.vip-card-chip::before,
+.vip-card-chip::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.vip-card-chip::before { top: 3px; }
+.vip-card-chip::after { bottom: 3px; }
+
+.vip-card-brand {
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(43, 33, 0, 0.72);
+    white-space: nowrap;
+}
+
+/* شماره کارت، عنصر اصلی کارت */
+.vip-card-number {
+    font-family: 'Courier New', monospace;
+    font-size: 1.18rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: center;
+    margin-top: 3px;
+    color: #241c00;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.vip-card-label {
+    font-size: 0.48rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: center;
+    color: rgba(43, 33, 0, 0.66);
+    margin-top: 1px;
+}
+
+/* نسخه فشرده برای داخل سلول جدول */
+.vip-card.is-compact {
+    min-width: 0;
+    padding: 3px 7px 2px;
+    border-radius: 6px;
+    gap: 0;
+}
+
+/* ============================================================
+   ستون شماره کارت در جدول — کارت خودِ سلول است (بدون فضای خالی)
+   ============================================================ */
+
+td.card-cell {
+    padding: 0;
+    border-radius: 0;
+    background: linear-gradient(135deg, #f7d774 0%, #c9a227 48%, #8a6d1a 100%);
+    color: #2b2100;
+}
+
+td.card-cell.is-empty {
+    background: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.06),
+        rgba(255, 255, 255, 0.06) 6px,
+        rgba(255, 255, 255, 0.14) 6px,
+        rgba(255, 255, 255, 0.14) 12px
+    );
+    color: rgba(224, 224, 224, 0.6);
+}
+
+/* span کارت داخل سلول: در چیدمان td دخالت نمی‌کند */
+td.card-cell .vip-card.is-compact {
+    display: contents;
+}
+
+/* شبه‌عنصرهای تزئینی کارت (درخشش سفید مورب) با display:contents دیگر
+   مهار نمی‌شوند و نسبت به صفحه رندر می‌شوند؛ در جدول باید خاموش باشند. */
+td.card-cell .vip-card::after,
+td.card-cell .vip-card::before {
+    content: none;
+    display: none;
+}
+
+td.card-cell .vip-card.is-compact .vip-card-top,
+td.card-cell .vip-card.is-compact .vip-card-brand,
+td.card-cell .vip-card.is-compact .vip-card-label,
+td.card-cell .vip-card.is-compact .vip-card-chip {
+    display: none;
+}
+
+td.card-cell .vip-card.is-compact .vip-card-number {
+    box-sizing: border-box;
+    display: block;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 4px 2px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    text-align: center;
+    color: inherit;
+    text-shadow: none;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+td.card-cell.is-empty .vip-card.is-compact .vip-card-number {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+td.card-cell .vip-card.is-compact .vip-card-number {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    margin: 0;
+    line-height: 1.1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+td.card-cell .vip-card.is-compact .vip-card-top {
+    justify-content: center;
+    gap: 0;
+}
+
+td.card-cell .vip-card.is-compact .vip-card-chip {
+    display: none;
+}
+
+.vip-card.is-compact .vip-card-brand,
+.vip-card.is-compact .vip-card-label {
+    display: none;
+}
+
+.vip-card.is-compact .vip-card-number {
+    font-size: 0.9rem;
+    margin-top: 0;
+    letter-spacing: 0.05em;
+}
+
+.vip-card.is-compact .vip-card-chip {
+    width: 10px;
+    height: 7px;
+}
+
+.vip-card.is-compact .vip-card-chip::before { top: 2px; }
+.vip-card.is-compact .vip-card-chip::after { bottom: 2px; }
+
+/* کارت آزادشده یا بدون شماره */
+.vip-card.is-empty {
+    background: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.06),
+        rgba(255, 255, 255, 0.06) 6px,
+        rgba(255, 255, 255, 0.14) 6px,
+        rgba(255, 255, 255, 0.14) 12px
+    );
+    border: 1px dashed rgba(255, 255, 255, 0.28);
+    box-shadow: none;
+    color: rgba(224, 224, 224, 0.55);
+}
+
+.vip-card.is-empty .vip-card-number {
+    font-size: 0.78rem;
+    font-weight: 400;
+    text-shadow: none;
+    color: rgba(224, 224, 224, 0.55);
+}
+
+.vip-card.is-empty .vip-card-chip {
+    opacity: 0.35;
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.vip-card.is-empty::after { display: none; }
+
+/* احترام به تنظیم کاهش حرکت */
+@media (prefers-reduced-motion: reduce) {
+    .vip-card::after { display: none; }
+}
+
+/* ============================================================
+   کارت «کارت‌های اشغال» — نسخه ساده و فشرده
+   بدنه سرمه‌ای، لهجه طلایی؛ بدون مهر، بدون نوار صورتی، بدون هاله
+   ============================================================ */
+
+.vip-hero {
+    --vip-ink: #0c192a;
+    --vip-ink-2: #1a2636;
+    --vip-ink-3: #10253a;
+    --vip-gold: #f0dd39;
+    --vip-gold-soft: #fbf080;
+    --vip-cyan: #2a93ee;
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    height: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 9px 10px 10px;
+    border-radius: 10px;
+    overflow: hidden;
+    isolation: isolate;
+    direction: rtl;
+    color: #eef3fb;
+    border: 1px solid rgba(240, 221, 57, 0.34);
+    background:
+        radial-gradient(120% 95% at 84% 0%, rgba(42, 147, 238, 0.26) 0%, rgba(42, 147, 238, 0) 60%),
+        linear-gradient(150deg, var(--vip-ink-2) 0%, var(--vip-ink) 52%, var(--vip-ink-3) 100%);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* نوار بالا: برند و شماره کارت */
+.vip-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+}
+
+.vip-hero-brand {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: var(--vip-gold);
+    flex-shrink: 0;
+}
+
+.vip-hero-number {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 6px;
+    font-size: 1.02rem;
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    color: var(--vip-ink);
+    background: linear-gradient(140deg, var(--vip-gold-soft), var(--vip-gold) 62%, #c9ab16 100%);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* نشان کارواش */
+.vip-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    line-height: 1.6;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.vip-hero-badge.is-wash {
+    color: #06231a;
+    background: linear-gradient(135deg, #7ce7b0, #38a169);
+}
+
+.vip-hero-badge.is-wash-done {
+    color: rgba(238, 243, 251, 0.78);
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+/* کارت آزادشده امروز — هنوز در قفسه است تا تاریخچه‌اش دیده شود */
+.vip-hero-badge.is-released {
+    color: #2b2100;
+    background: linear-gradient(135deg, #fbf080, #f0dd39 60%, #c9ab16);
+    box-shadow: 0 0 0 1px rgba(240, 221, 57, 0.5);
+}
+
+/* کارت آزادشده کمی محوتر از کارت در گردش */
+.vip-hero.is-released {
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.vip-hero.is-released .vip-hero-number {
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(238, 243, 251, 0.9);
+}
+
+/* ردیف‌های اطلاعات */
+.vip-hero-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.vip-hero-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 0.7rem;
+    line-height: 1.55;
+    color: rgba(238, 243, 251, 0.82);
+}
+
+.vip-hero-row i {
+    color: var(--vip-gold);
+    font-size: 0.62rem;
+    width: 11px;
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.vip-hero-row > span,
+.vip-hero-row > b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vip-hero-row > b {
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.vip-hero-row .vip-hero-time {
+    font-variant-numeric: tabular-nums;
+    color: rgba(238, 243, 251, 0.7);
+}
+
+/* پلاک داخل ردیف */
+.vip-hero-plate {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--vip-ink);
+    background: linear-gradient(135deg, var(--vip-gold-soft), var(--vip-gold) 60%, #c9ab16 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vip-hero-plate .plate-cell,
+.vip-hero-plate span {
+    color: inherit;
+}
+
+/* کارت آزاد */
+.vip-hero.is-empty {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: linear-gradient(150deg, #161c24 0%, #10161d 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.vip-hero.is-empty .vip-hero-number {
+    color: rgba(238, 243, 251, 0.55);
+    background: rgba(255, 255, 255, 0.10);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+/* گرید پنل اشغال — ۵ کارت در هر سطر؛ بقیه به سطرهای بعد می‌روند */
+.occupied-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    align-items: stretch;
+}
+
+.occupied-cards-grid > .vip-hero {
+    min-width: 0;
+    width: 100%;
+}
+
+@media (max-width: 1180px) {
+    .occupied-cards-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 940px) {
+    .occupied-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+    .occupied-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 460px) {
+    .occupied-cards-grid { grid-template-columns: 1fr; }
+}
+
+/* ============================================================
+   مودال تمام‌عرض «کارت‌های اشغال» — جا برای ۵ کارت در هر سطر
+   ============================================================ */
+
+.modal-content.is-wide {
+    width: 96%;
+    max-width: 1500px;
+    margin: 3vh auto;
+    padding: 18px 20px 20px;
+    transform: none;
+    top: 0;
+    max-height: 94vh;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.occupied-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin: 0;
+}
+
+.occupied-modal-head h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    text-align: right;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.occupied-modal-body {
+    overflow-y: auto;
+    max-height: calc(94vh - 90px);
+    padding: 2px;
+    margin: 0;
+}
+
+.occupied-modal-empty {
+    color: var(--text-muted);
+    text-align: center;
+    padding: 30px 10px;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 700px) {
+    .modal-content.is-wide {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 14px;
+        max-height: 100vh;
+        height: 100vh;
+        border-radius: 0;
+    }
+    .occupied-modal-body { max-height: calc(100vh - 80px); }
+}
+
+/* ============================================================
+   تاریخچه شماره کارت — ردیف‌های تحویل کارت
+   ============================================================ */
+
+/* کارت‌های دارای شماره، کلیک‌پذیر هستند */
+.vip-hero[data-card]:not([data-card=""]) {
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.vip-hero[data-card]:not([data-card=""]):hover,
+.vip-hero[data-card]:not([data-card=""]):focus-visible {
+    transform: translateY(-2px);
+    border-color: rgba(240, 221, 57, 0.75);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(240, 221, 57, 0.4);
+    outline: none;
+}
+
+.vip-hero[data-card]:not([data-card=""]):active {
+    transform: translateY(0);
+}
+
+.card-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.card-history-row {
+    display: grid;
+    grid-template-columns:
+        28px
+        minmax(110px, 1.4fr)
+        minmax(140px, 1.5fr)
+        minmax(100px, 1fr)
+        minmax(100px, 0.9fr);
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.82rem;
+}
+
+/* ردیف باز (هنوز خروج نخورده) */
+.card-history-row.is-open {
+    border-color: rgba(56, 161, 105, 0.55);
+    box-shadow: inset 3px 0 0 #38a169;
+}
+
+.ch-turn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #2b2100;
+    background: linear-gradient(140deg, #fbf080, #f0dd39 60%, #c9ab16);
+}
+
+.ch-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ch-name {
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ch-sub {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ch-times {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    min-width: 0;
+}
+
+.ch-times i {
+    font-size: 0.62rem;
+    color: var(--text-muted);
+    margin-left: 3px;
+}
+
+.ch-out {
+    color: rgba(238, 243, 251, 0.62);
+}
+
+.card-history-row.is-open .ch-out {
+    color: #7ce7b0;
+}
+
+/* مدت اقامت روی هر ردیف */
+.ch-stay {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.ch-stay i {
+    color: #f0dd39;
+    font-size: 0.64rem;
+    flex-shrink: 0;
+}
+
+.ch-stay.is-open {
+    color: #7ce7b0;
+}
+
+.ch-stay.is-open i {
+    color: #7ce7b0;
+}
+
+.ch-stay em {
+    font-style: normal;
+    font-size: 0.68rem;
+    opacity: 0.75;
+}
+
+.ch-pay {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ============================================================
+   نوار جمع‌بندی بالای تاریخچه کارت
+   ============================================================ */
+
+.card-history-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.card-history-summary b {
+    font-weight: 800;
+    color: var(--text);
+}
+
+.chs-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.chs-item i {
+    color: #f0dd39;
+    font-size: 0.7rem;
+}
+
+.chs-item.is-open i {
+    color: #7ce7b0;
+}
+
+@media (max-width: 900px) {
+    .card-history-row {
+        grid-template-columns: 24px 1fr;
+        row-gap: 6px;
+    }
+    .ch-times,
+    .ch-stay,
+    .ch-pay {
+        grid-column: 2;
+    }
+    .ch-pay { text-align: right; }
+
+    .card-history-summary {
+        gap: 6px 12px;
+        font-size: 0.74rem;
+    }
+}

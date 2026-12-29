@@ -30,6 +30,26 @@
         return formatted || escapeHTML(raw);
     }
 
+    /**
+     * کارت VIP را به‌صورت گرافیکی می‌سازد.
+     * @param {string} cardNumber شماره کارت؛ خالی یعنی کارت آزاد
+     * @param {boolean} compact نمایش فشرده برای داخل سلول جدول
+     */
+    function buildVipCard(cardNumber, compact) {
+        const raw = String(cardNumber == null ? '' : cardNumber).trim();
+        const classes = 'vip-card' + (compact ? ' is-compact' : '') + (raw ? '' : ' is-empty');
+        const number = raw ? escapeHTML(raw) : 'آزاد';
+
+        return `<span class="${classes}" title="${raw ? 'کارت VIP شماره ' + escapeHTML(raw) : 'کارت آزاد'}">
+            <span class="vip-card-top">
+                <span class="vip-card-chip"></span>
+                <span class="vip-card-brand">VIP</span>
+            </span>
+            <span class="vip-card-number">${number}</span>
+            <span class="vip-card-label">PARKING CARD</span>
+        </span>`;
+    }
+
     function formatMoney(amount) {
         const value = Number.parseFloat(amount || 0);
         if (!value) return '0 تومان';
@@ -114,7 +134,7 @@
             <td>${escapeHTML(visitor.service_type)}</td>
             <td>${escapeHTML(visitor.payment_method)}</td>
             <td>${formatMoney(visitor.paid_amount)}</td>
-            <td>${escapeHTML(visitor.card_number || '')}</td>
+            <td class="card-cell${String(visitor.card_number ?? '').trim() ? '' : ' is-empty'}">${buildVipCard(visitor.card_number, true)}</td>
             <td>${buildEntryCell(visitor)}</td>
             <td><span class="ltr-text text-muted">${visitor.exit_time ? jalali(visitor.exit_time) : ''}</span></td>
             <td>${formatNotes(escapeHTML(visitor.notes || ''))}</td>
@@ -150,6 +170,7 @@
         formatNotes: formatNotes,
         formatMoney: formatMoney,
         formatPlate: formatPlate,
+        buildVipCard: buildVipCard,
         formatDuration: formatDuration,
         startLiveTimers: startLiveTimers,
         buildVisitorCells: buildVisitorCells,

@@ -315,61 +315,6 @@ function initMainPage() {
         userInteractedWithFields = false;
     }
 
-    // === کارت‌های اشغال ===
-    async function loadOccupiedCards() {
-        const list = document.getElementById('occupied-cards-list');
-        const countEl = document.getElementById('occupied-cards-count');
-        if (!list) return;
-        try {
-            const response = await fetch('index.php?action=fetch_occupied_cards');
-            const data = await response.json();
-            const cards = data.cards || [];
-            if (countEl) {
-                countEl.textContent = String(cards.length);
-                countEl.parentElement.style.display = cards.length ? '' : 'none';
-            }
-            if (!cards.length) {
-                list.innerHTML = '<div style="color:var(--text-muted);">همه کارت‌ها آزاد هستند.</div>';
-                return;
-            }
-            list.innerHTML = cards.map(card => {
-                const since = window.NCPVisitorRow
-                    ? (typeof convertToJalaliDisplay !== 'undefined' ? convertToJalaliDisplay(card.entry_time) : card.entry_time)
-                    : card.entry_time;
-                return `<div style="display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid var(--border); border-radius:8px;">
-                    <span><strong dir="ltr">${escapeHTML(card.card_number)}</strong></span>
-                    <span>${escapeHTML(card.name || '')}</span>
-                    <span>${window.NCPPlateUtils?.formatIranianPlate?.(card.plate || '') || escapeHTML(card.plate || '')}</span>
-                    <span class="ltr-text text-muted">${since}</span>
-                </div>`;
-            }).join('');
-        } catch (error) {
-            console.error('Error loading occupied cards:', error);
-        }
-    }
-
-    const occupiedBtn = document.getElementById('occupied-cards-btn');
-    const occupiedPanel = document.getElementById('occupied-cards-panel');
-    if (occupiedBtn && occupiedPanel) {
-        occupiedBtn.addEventListener('click', () => {
-            const isOpen = occupiedPanel.style.display !== 'none';
-            occupiedPanel.style.display = isOpen ? 'none' : 'block';
-            if (!isOpen) loadOccupiedCards();
-        });
-    }
-    const occupiedClose = document.getElementById('occupied-cards-close');
-    if (occupiedClose && occupiedPanel) {
-        occupiedClose.addEventListener('click', () => { occupiedPanel.style.display = 'none'; });
-    }
-    loadOccupiedCards();
-
-    // شمارنده کارت‌های اشغال هر ۳۰ ثانیه تازه می‌شود تا با ثبت ورود، خروج
-    // یا تغییر شماره کارت همگام بماند. اگر پنل باز باشد محتوای آن هم
-    // به‌روز می‌شود، ولی بدون باز بودن پنل هم شمارنده درست است.
-    if (!window.__occupiedCardsTimer) {
-        window.__occupiedCardsTimer = setInterval(loadOccupiedCards, 30000);
-    }
-
     // === Carwash Alerts System ===
     function refreshCarwashAlerts() {
         checkCarwashAlerts();
@@ -825,10 +770,13 @@ function initMainPage() {
                     const result = await response.json();
 
                     if (result.status === 'success') {
-                        if (typeof Notyf !== 'undefined') new Notyf({duration: 4000, position: {x: 'left', y: 'bottom'}}).success('خروج لغو شد.');
-                        else alert('خروج لغو شد.');
+                        if (typeof Notyf !== 'undefined') new Notyf({duration: 4000, position: {x: 'left', y: 'bottom'}}).success(result.message || 'خروج لغو شد.');
+                        else alert(result.message || 'خروج لغو شد.');
                         loadVisitors();
                         refreshCarwashAlerts();
+                        if (window.NCPCardHistory?.loadOccupiedCards) {
+                            window.NCPCardHistory.loadOccupiedCards();
+                        }
                     } else {
                         alert(result.message);
                     }

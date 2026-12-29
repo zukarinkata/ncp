@@ -206,6 +206,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             INDEX idx_audit_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 
+        // تاریخچه تخصیص کارت — شماره کارت پس از خروج از visitors پاک می‌شود
+        // تا در جدول نمایش داده نشود، ولی سابقه «این کارت به چه کسانی داده شده»
+        // باید در همین جدول مستقل بماند.
+        $server->query("CREATE TABLE IF NOT EXISTS card_assignments (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            card_number VARCHAR(100) NOT NULL,
+            visitor_id INT NOT NULL,
+            name VARCHAR(255) DEFAULT NULL,
+            phone VARCHAR(50) DEFAULT NULL,
+            car_info VARCHAR(255) DEFAULT NULL,
+            plate VARCHAR(50) DEFAULT NULL,
+            payment_method VARCHAR(100) DEFAULT NULL,
+            paid_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            entry_time DATETIME DEFAULT NULL,
+            exit_time DATETIME DEFAULT NULL,
+            assigned_date DATE NOT NULL,
+            carwash_status VARCHAR(20) NOT NULL DEFAULT 'none',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_card_assign_card (card_number),
+            INDEX idx_card_assign_date (assigned_date),
+            INDEX idx_card_assign_visitor (visitor_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+        // پرکردن اولیه: کارت‌هایی که همین حالا نزد مراجعین هستند، تا تاریخچه
+        // از همان لحظه نصب خالی نباشد.
+        $server->query("INSERT INTO card_assignments
+                            (card_number, visitor_id, name, phone, car_info, plate,
+                             payment_method, paid_amount, entry_time, exit_time,
+                             assigned_date, carwash_status)
+                        SELECT TRIM(v.card_number), v.id, v.name, v.phone, v.car_info, v.plate,
+                               v.payment_method, v.paid_amount, v.entry_time, v.exit_time,
+                               COALESCE(v.entry_date, DATE(v.entry_time)), v.carwash_status
+                        FROM visitors v
+                        WHERE v.card_number IS NOT NULL AND v.card_number <> ''
+                          AND v.exit_time IS NULL
+                          AND v.deleted_at IS NULL
+                          AND NOT EXISTS (
+                              SELECT 1 FROM card_assignments ca WHERE ca.visitor_id = v.id
+                          )");
+
         $server->query("CREATE TABLE IF NOT EXISTS login_attempts (
             id INT AUTO_INCREMENT PRIMARY KEY,
             username VARCHAR(100) NOT NULL DEFAULT '',

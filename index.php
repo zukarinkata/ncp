@@ -15,6 +15,7 @@ $initial_visitors_previous_days = [];
 $stmt_initial_today = $conn->prepare("SELECT id, name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes, entry_date, (
     SELECT COUNT(*) FROM visitors v
     WHERE v.entry_date = visitors.entry_date
+    AND v.deleted_at IS NULL
     AND (v.entry_time < visitors.entry_time
          OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
 ) as daily_index FROM visitors WHERE deleted_at IS NULL AND entry_date = ? ORDER BY entry_time DESC, id DESC");
@@ -29,6 +30,7 @@ if ($stmt_initial_today) {
 $stmt_initial_prev = $conn->prepare("SELECT id, name, phone, car_info, plate, service_type, payment_method, paid_amount, card_number, entry_time, exit_time, notes, entry_date, (
     SELECT COUNT(*) FROM visitors v
     WHERE v.entry_date = visitors.entry_date
+    AND v.deleted_at IS NULL
     AND (v.entry_time < visitors.entry_time
          OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
 ) as daily_index FROM visitors WHERE deleted_at IS NULL AND entry_date < ? AND exit_time IS NULL ORDER BY entry_time DESC, id DESC");
@@ -223,17 +225,41 @@ $conn->close();
             </button>
             <button id="occupied-cards-btn" type="button" class="carwash-alert-badge" style="background:#2c5282;">
                 <i class="fas fa-id-card"></i>
-                <span>کارت‌های اشغال</span>
+                <span>قفسه کارتها</span>
                 <span id="occupied-cards-count" class="carwash-badge-count">0</span>
             </button>
         </div>
-        <div id="occupied-cards-panel" style="display:none; margin: 12px 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <strong><i class="fas fa-id-card"></i> کارت‌های در اختیار مراجعین</strong>
-                <button type="button" id="occupied-cards-close" class="Btn" style="padding:6px 12px;">بستن</button>
+        <div id="occupied-cards-modal" class="modal" aria-hidden="true">
+            <div class="modal-content is-wide" role="dialog" aria-modal="true" aria-labelledby="occupied-cards-title">
+                <div class="occupied-modal-head">
+                    <h2 id="occupied-cards-title"><i class="fas fa-id-card"></i> کارت‌های در اختیار مراجعین</h2>
+                    <button type="button" id="occupied-cards-close" class="Btn" style="padding:6px 14px;">
+                        <i class="fas fa-times"></i> بستن
+                    </button>
+                </div>
+                <div class="occupied-modal-body">
+                    <div id="occupied-cards-list" class="occupied-cards-grid"></div>
+                </div>
             </div>
-            <div id="occupied-cards-list" style="display:grid; gap:8px;"></div>
         </div>
+
+        <div id="card-history-modal" class="modal" aria-hidden="true">
+            <div class="modal-content is-wide" role="dialog" aria-modal="true" aria-labelledby="card-history-title">
+                <div class="occupied-modal-head">
+                    <h2 id="card-history-title">
+                        <i class="fas fa-clock-rotate-left"></i>
+                        تاریخچه کارت شماره <span id="card-history-number" class="ltr-text"></span>
+                    </h2>
+                    <button type="button" id="card-history-close" class="Btn" style="padding:6px 14px;">
+                        <i class="fas fa-times"></i> بستن
+                    </button>
+                </div>
+                <div class="occupied-modal-body">
+                    <div id="card-history-list" class="card-history-list"></div>
+                </div>
+            </div>
+        </div>
+
         <div class="table-container">
             <table id="visitors-table">
                 <thead>

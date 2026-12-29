@@ -162,6 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->bind_param("ssssssdsssssss", $name, $phone, $car_info, $plate, $service_type, $payment_method, $paid_amount, $card_number, $entry_time, $exit_time, $notes, $entry_date, $carwash_status, $carwash_started_at);
             }
             if ($stmt->execute()) {
+                $savedVisitorId = $visitor_id ? (int) $visitor_id : (int) $conn->insert_id;
                 if ($visitor_id) {
                     audit_visitor_changes($conn, (int) $visitor_id, [
                         'entry_time' => $entry_time,
@@ -172,6 +173,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'carwash_status' => $carwash_status,
                     ], $audit_fields);
                 }
+
+                // تاریخچه تخصیص کارت باید حتی پس از پاک‌شدن شماره کارت از visitors بماند
+                if ($savedVisitorId > 0) {
+                    if (!empty($card_number)) {
+                        card_history_assign($conn, $savedVisitorId, (string) $card_number);
+                    }
+                    if (!empty($exit_time)) {
+                        card_history_release($conn, $savedVisitorId, $exit_time);
+                    }
+                }
+
                 $conn->commit();
                 echo json_encode(['status' => 'success', 'message' => 'اطلاعات با موفقیت ذخیره شد.'], JSON_UNESCAPED_UNICODE);
             } else {
@@ -418,7 +430,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // زمان خروج نباید قبل از ورود همان رکورد باشد
-            $entryStmt = $conn->prepare("SELECT entry_time, exit_time FROM visitors WHERE id = ? LIMIT 1");
+            $entryStmt = $conn->prepare("SELECT entry_time, exit_time, card_number FROM visitors WHERE id = ? LIMIT 1");
             $entryStmt->bind_param("i", $id);
             $entryStmt->execute();
             $entryRow = $entryStmt->get_result()->fetch_assoc();
@@ -432,10 +444,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit();
             }
 
+            // آزادسازی کارت: شماره کارت از رکورد فعلی پاک می‌شود تا در جدول
+            // نمایش داده نشود، ولی سابقه در card_assignments بسته و نگه داشته
+            // می‌شود تا تاریخچه همان کارت همچنان صاحبان قبلی را نشان دهد.
             $stmt = $conn->prepare("UPDATE visitors SET exit_time = ?, card_number = NULL WHERE id = ?");
             $stmt->bind_param("si", $exit_time, $id);
             if ($stmt->execute()) {
                 audit_log_change($conn, $id, 'exit_time', $entryRow['exit_time'], $exit_time);
+                if (!empty($entryRow['card_number'])) {
+                    audit_log_change($conn, $id, 'card_number', $entryRow['card_number'], null);
+                }
+                card_history_release($conn, $id, $exit_time);
                 echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت ثبت و کارت آزاد شد.'], JSON_UNESCAPED_UNICODE);
             } else {
                 error_log('NCP register_exit error: ' . $stmt->error);
@@ -451,26 +470,109 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // cancel_exit
     if (isset($_POST['action']) && $_POST['action'] === 'cancel_exit') {
         header('Content-Type: application/json');
-        if (isset($_POST['id']) && is_numeric($_POST['id'])) {
-            $id = (int) $_POST['id'];
-            $oldStmt = $conn->prepare("SELECT exit_time FROM visitors WHERE id = ? LIMIT 1");
+        if (!isset($_POST['id']) || !is_numeric($_POST['id'])) {
+            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است.'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $id = (int) $_POST['id'];
+
+        $conn->begin_transaction();
+        try {
+            $oldStmt = $conn->prepare("SELECT exit_time FROM visitors WHERE id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE");
             $oldStmt->bind_param("i", $id);
             $oldStmt->execute();
             $oldRow = $oldStmt->get_result()->fetch_assoc();
             $oldStmt->close();
 
+            if (!$oldRow) {
+                $conn->rollback();
+                echo json_encode(['status' => 'error', 'message' => 'مراجعه‌کننده یافت نشد.'], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+            if (empty($oldRow['exit_time'])) {
+                $conn->rollback();
+                echo json_encode(['status' => 'error', 'message' => 'این مراجعه‌کننده خروج نخورده است.'], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+
+            // آخرین تخصیص کارت همین مراجع (هر شماره کارتی که باشد)
+            $assignStmt = $conn->prepare("SELECT id, TRIM(card_number) AS card_number, exit_time
+                                          FROM card_assignments
+                                          WHERE visitor_id = ?
+                                          ORDER BY id DESC LIMIT 1");
+            $assignStmt->bind_param("i", $id);
+            $assignStmt->execute();
+            $assignment = $assignStmt->get_result()->fetch_assoc();
+            $assignStmt->close();
+
+            $cardToRestore = null;
+
+            if ($assignment && !empty($assignment['card_number'])) {
+                $assignmentId = (int) $assignment['id'];
+                $cardNumber = (string) $assignment['card_number'];
+
+                // آیا بعد از این تخصیص، کارت به کس دیگری داده شده است؟
+                $newerStmt = $conn->prepare("SELECT COUNT(*) AS newer
+                                             FROM card_assignments
+                                             WHERE TRIM(card_number) = ? AND id > ?");
+                $newerStmt->bind_param("si", $cardNumber, $assignmentId);
+                $newerStmt->execute();
+                $newerCount = (int) ($newerStmt->get_result()->fetch_assoc()['newer'] ?? 0);
+                $newerStmt->close();
+
+                // آیا همین حالا کارت دست مراجع دیگری است؟
+                $busyStmt = $conn->prepare("SELECT COUNT(*) AS busy
+                                            FROM visitors
+                                            WHERE TRIM(card_number) = ? AND exit_time IS NULL
+                                              AND id != ? AND deleted_at IS NULL");
+                $busyStmt->bind_param("si", $cardNumber, $id);
+                $busyStmt->execute();
+                $busyCount = (int) ($busyStmt->get_result()->fetch_assoc()['busy'] ?? 0);
+                $busyStmt->close();
+
+                // کارت فقط وقتی برمی‌گردد که این مراجع آخرین صاحب آن باشد
+                if ($newerCount === 0 && $busyCount === 0) {
+                    $cardToRestore = $cardNumber;
+
+                    $reopen = $conn->prepare("UPDATE card_assignments SET exit_time = NULL WHERE id = ?");
+                    $reopen->bind_param("i", $assignmentId);
+                    $reopen->execute();
+                    $reopen->close();
+                }
+            }
+
             $stmt = $conn->prepare("UPDATE visitors SET exit_time = NULL WHERE id = ?");
             $stmt->bind_param("i", $id);
-            if ($stmt->execute()) {
-                audit_log_change($conn, $id, 'exit_time', $oldRow['exit_time'] ?? null, null);
-                echo json_encode(['status' => 'success', 'message' => 'خروج با موفقیت لغو شد.'], JSON_UNESCAPED_UNICODE);
-            } else {
-                error_log('NCP cancel_exit error: ' . $stmt->error);
-                echo json_encode(['status' => 'error', 'message' => 'لغو خروج با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
-            }
+            $stmt->execute();
             $stmt->close();
-        } else {
-            echo json_encode(['status' => 'error', 'message' => 'شناسه نامعتبر است.'], JSON_UNESCAPED_UNICODE);
+
+            audit_log_change($conn, $id, 'exit_time', $oldRow['exit_time'], null);
+
+            if ($cardToRestore !== null) {
+                $setCard = $conn->prepare("UPDATE visitors SET card_number = ? WHERE id = ?");
+                $setCard->bind_param("si", $cardToRestore, $id);
+                $setCard->execute();
+                $setCard->close();
+                audit_log_change($conn, $id, 'card_number', null, $cardToRestore);
+            }
+
+            $conn->commit();
+
+            $message = $cardToRestore !== null
+                ? 'خروج لغو شد و کارت شماره ' . $cardToRestore . ' به همین مراجع برگشت.'
+                : 'خروج لغو شد؛ چون این کارت به مراجع بعدی داده شده بود، شماره کارت برنگشت.';
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => $message,
+                'card_restored' => $cardToRestore !== null,
+                'card_number' => $cardToRestore
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            $conn->rollback();
+            error_log('NCP cancel_exit error: ' . $e->getMessage());
+            echo json_encode(['status' => 'error', 'message' => 'لغو خروج با خطا مواجه شد.'], JSON_UNESCAPED_UNICODE);
         }
         exit();
     }
@@ -758,6 +860,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $sql_today = "SELECT *, (
                 SELECT COUNT(*) FROM visitors v
                 WHERE v.entry_date = visitors.entry_date
+                AND v.deleted_at IS NULL
                 AND (v.entry_time < visitors.entry_time
                      OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
             ) as daily_index FROM visitors WHERE entry_date = ? {$sql_filter}
@@ -776,6 +879,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 $sql_prev = "SELECT *, (
                     SELECT COUNT(*) FROM visitors v
                     WHERE v.entry_date = visitors.entry_date
+                    AND v.deleted_at IS NULL
                     AND (v.entry_time < visitors.entry_time
                          OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
                 ) as daily_index FROM visitors WHERE entry_date < ? AND exit_time IS NULL {$sql_filter}
@@ -822,6 +926,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $sql_all = "SELECT *, (
                 SELECT COUNT(*) FROM visitors v
                 WHERE v.entry_date = visitors.entry_date
+                AND v.deleted_at IS NULL
                 AND (v.entry_time < visitors.entry_time
                      OR (v.entry_time = visitors.entry_time AND v.id <= visitors.id))
             ) as daily_index FROM visitors WHERE 1=1 {$sql_filter}
@@ -916,18 +1021,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // occupied cards
     if (isset($_GET['action']) && $_GET['action'] === 'fetch_occupied_cards') {
         header('Content-Type: application/json');
-        $stmt = $conn->prepare("SELECT id, name, plate, car_info, card_number, entry_time
-                                FROM visitors
-                                WHERE card_number IS NOT NULL AND card_number <> '' AND exit_time IS NULL AND deleted_at IS NULL
-                                ORDER BY entry_time ASC");
+        // منبع داده: card_assignments، نه visitors. شماره کارت پس از خروج از visitors
+        // پاک می‌شود تا در جدول نمایش داده نشود، ولی سابقه در این جدول می‌ماند.
+        // هر شماره کارت یک کارت در قفسه دارد: چه باز و چه امروز آزادشده.
+        // مرتب‌سازی بر اساس شماره کارت (عددی) — نه زمان ورود.
+        $stmt = $conn->prepare("SELECT id, name, phone, plate, car_info, card_number, entry_time,
+                                       exit_time, payment_method, paid_amount, carwash_status
+                                FROM card_assignments
+                                WHERE card_number IS NOT NULL AND card_number <> ''
+                                  AND (exit_time IS NULL OR assigned_date = CURDATE())
+                                ORDER BY CAST(TRIM(card_number) AS UNSIGNED) ASC,
+                                         TRIM(card_number) ASC,
+                                         (exit_time IS NULL) DESC,
+                                         entry_time DESC");
         $stmt->execute();
         $result = $stmt->get_result();
-        $cards = [];
+
+        // ردیف باز همان شماره کارت اولویت دارد؛ وگرنه آخرین استفاده امروز.
+        $byCard = [];
         while ($row = $result->fetch_assoc()) {
-            $cards[] = $row;
+            $key = trim((string) $row['card_number']);
+            if ($key === '') continue;
+            if (!isset($byCard[$key])) {
+                $byCard[$key] = $row;
+                continue;
+            }
+            $currentOpen = empty($byCard[$key]['exit_time']);
+            $newOpen = empty($row['exit_time']);
+            if ($newOpen && !$currentOpen) {
+                $byCard[$key] = $row;
+            }
         }
+
+        $cards = array_values($byCard);
         $stmt->close();
         echo json_encode(['status' => 'success', 'cards' => $cards], JSON_UNESCAPED_UNICODE);
+        exit();
+    }
+
+    // تاریخچه یک شماره کارت — فقط امروز، به‌همراه کارت‌هایی که از روزهای قبل باز مانده‌اند
+    if (isset($_GET['action']) && $_GET['action'] === 'get_card_history') {
+        header('Content-Type: application/json');
+        $card = trim((string) ($_GET['card_number'] ?? ''));
+        if ($card === '') {
+            echo json_encode(['status' => 'error', 'message' => 'شماره کارت معتبر نیست'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        // از جدول تاریخچه خوانده می‌شود تا صاحبان قبلی که کارت را تحویل داده‌اند هم بیایند
+        $sql = "SELECT id, name, phone, car_info, plate, payment_method,
+                       paid_amount, card_number, entry_time, exit_time, assigned_date,
+                       carwash_status
+                FROM card_assignments
+                WHERE TRIM(card_number) = ?
+                  AND (assigned_date = CURDATE() OR exit_time IS NULL)
+                ORDER BY entry_time DESC
+                LIMIT 100";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param('s', $card);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $history = [];
+        while ($row = $result->fetch_assoc()) {
+            $history[] = $row;
+        }
+        $stmt->close();
+        echo json_encode([
+            'status' => 'success',
+            'card_number' => $card,
+            'data' => $history
+        ], JSON_UNESCAPED_UNICODE);
         exit();
     }
 

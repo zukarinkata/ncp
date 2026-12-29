@@ -242,10 +242,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     const result = await response.json();
 
                     if (result.status === 'success') {
-                        if (typeof Notyf !== 'undefined') notyf.success('خروج لغو شد.');
-                        else alert('خروج لغو شد.');
+                        if (typeof Notyf !== 'undefined') notyf.success(result.message || 'خروج لغو شد.');
+                        else alert(result.message || 'خروج لغو شد.');
                         loadVisitors();
                         checkCarwashAlerts();
+                        if (window.NCPCardHistory?.loadOccupiedCards) {
+                            window.NCPCardHistory.loadOccupiedCards();
+                        }
                     } else {
                         alert(result.message);
                     }
