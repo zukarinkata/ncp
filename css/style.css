@@ -2187,6 +2187,7 @@ td.card-cell .vip-card.is-compact .vip-card-chip {
 .occupied-cards-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    direction: ltr;
     gap: 10px;
     margin: 0;
     align-items: stretch;
@@ -2195,6 +2196,7 @@ td.card-cell .vip-card.is-compact .vip-card-chip {
 .occupied-cards-grid > .vip-hero {
     min-width: 0;
     width: 100%;
+    direction: rtl;
 }
 
 @media (max-width: 1180px) {
