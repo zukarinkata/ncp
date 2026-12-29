@@ -19,6 +19,23 @@
             .replace(/'/g, '&#39;');
     }
 
+    /**
+     * کلید یکسان برای شماره کارت؛ ارقام فارسی/عربی و فاصله‌ها را یکدست می‌کند
+     * تا کارت‌های قدیمی هم با شماره‌های لاتین قفسه (۱۰۱ تا ۱۲۵) تطبیق کنند.
+     */
+    function cardKey(value) {
+        if (window.NCPPlateUtils && typeof window.NCPPlateUtils.normalizeCardNumber === 'function') {
+            return window.NCPPlateUtils.normalizeCardNumber(value);
+        }
+        const raw = value === null || value === undefined ? '' : String(value);
+        return raw
+            .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+            .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+            .trim()
+            .replace(/[\s\u200c\u200e\u200f]+/g, '')
+            .replace(/^0+(?=\d)/, '');
+    }
+
     function jalali(value) {
         if (!value) return '';
         return typeof convertToJalaliDisplay !== 'undefined'
@@ -107,7 +124,7 @@
      * @returns {string} HTML کارت
      */
     function buildHeroCard(card) {
-        const raw = String(card?.card_number == null ? '' : card.card_number).trim();
+        const raw = cardKey(card?.card_number);
         const isReleased = raw !== '' && !!card?.exit_time;
         const isEmpty = !raw;
         const cls = 'vip-hero'
@@ -214,7 +231,7 @@
         const map = new Map();
         (Array.isArray(cards) ? cards : []).forEach((card) => {
             if (!card || card.exit_time) return;
-            const key = String(card.card_number == null ? '' : card.card_number).trim();
+            const key = cardKey(card.card_number);
             if (!key) return;
             map.set(key, card);
         });
@@ -356,14 +373,16 @@
         const { histModal, histList, histNumber } = elements();
         if (!histModal || !histList) return;
 
-        if (histNumber) histNumber.textContent = cardNumber;
+        const normalized = cardKey(cardNumber);
+        if (!normalized) return;
+        if (histNumber) histNumber.textContent = normalized;
         histList.innerHTML = '<div class="occupied-modal-empty">در حال بارگذاری…</div>';
         histModal.style.display = 'block';
         histModal.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
 
         try {
-            const response = await fetch('index.php?action=get_card_history&card_number=' + encodeURIComponent(cardNumber));
+            const response = await fetch('index.php?action=get_card_history&card_number=' + encodeURIComponent(normalized));
             const data = await response.json();
             const rows = data.data || [];
 
@@ -453,6 +472,7 @@
         buildHeroCard,
         buildDisabledCard,
         buildRackState,
+        cardKey,
         CARD_RACK_START,
         CARD_RACK_END,
         historyRow,

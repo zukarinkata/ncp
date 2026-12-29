@@ -30,6 +30,44 @@ document.addEventListener('DOMContentLoaded', () => {
     const editForm = document.getElementById('edit-visitor-form');
     const editCloseBtns = editModal ? editModal.querySelectorAll('.edit-modal-close') : [];
     const editExitTimeInput = document.getElementById('edit-exit_time');
+    const editCardNumberInput = document.getElementById('edit-card_number');
+
+    function normalizeCardInputValue(value) {
+        if (window.NCPPlateUtils && typeof window.NCPPlateUtils.normalizeCardNumber === 'function') {
+            return window.NCPPlateUtils.normalizeCardNumber(value);
+        }
+        const raw = value === null || value === undefined ? '' : String(value);
+        return raw
+            .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+            .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+            .trim()
+            .replace(/[\s\u200c\u200e\u200f]+/g, '')
+            .replace(/^0+(?=\d)/, '');
+    }
+
+    function isRackCardNumber(value) {
+        return /^(10[1-9]|11[0-9]|12[0-5])$/.test(String(value || ''));
+    }
+
+    function refreshOccupiedCards() {
+        if (window.NCPCardHistory?.loadOccupiedCards) {
+            window.NCPCardHistory.loadOccupiedCards();
+        }
+    }
+
+    if (editCardNumberInput) {
+        editCardNumberInput.addEventListener('change', () => {
+            const normalized = normalizeCardInputValue(editCardNumberInput.value);
+            if (normalized !== editCardNumberInput.value) {
+                editCardNumberInput.value = normalized;
+            }
+            if (normalized && !isRackCardNumber(normalized)) {
+                alert('شماره کارت VIP باید عددی بین ۱۰۱ تا ۱۲۵ باشد.');
+                editCardNumberInput.focus();
+                editCardNumberInput.select();
+            }
+        });
+    }
 
     const historyModal = document.getElementById('history-modal');
     const closeHistoryModalBtn = historyModal ? historyModal.querySelector('.close-history') : null;
@@ -173,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('edit-car_info').value = visitor.car_info || '';
                 document.getElementById('edit-plate').value = visitor.plate || '';
                 document.getElementById('edit-service_type').value = visitor.service_type || 'پارک توسط راننده';
-                document.getElementById('edit-card_number').value = visitor.card_number || '';
+                document.getElementById('edit-card_number').value = normalizeCardInputValue(visitor.card_number || '');
                 document.getElementById('edit-payment_method').value = visitor.payment_method || ' پرداخت نشده';
                 document.getElementById('edit-paid_amount').value = visitor.paid_amount || 0;
                 document.getElementById('edit-notes').value = visitor.notes || '';
@@ -224,6 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         else alert('خروج ثبت شد.');
                         loadVisitors();
                         checkCarwashAlerts();
+                        refreshOccupiedCards();
                     } else {
                         alert(result.message);
                     }
@@ -269,6 +308,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (result.status === 'success') {
                         if (typeof Notyf !== 'undefined') notyf.success('حذف با موفقیت انجام شد.');
                         loadVisitors();
+                        checkCarwashAlerts();
+                        refreshOccupiedCards();
                     } else {
                         alert(result.message);
                     }
@@ -453,6 +494,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            if (editCardNumberInput) {
+                const normalizedCard = normalizeCardInputValue(editCardNumberInput.value);
+                editCardNumberInput.value = normalizedCard;
+                if (normalizedCard && !isRackCardNumber(normalizedCard)) {
+                    alert('شماره کارت VIP باید عددی بین ۱۰۱ تا ۱۲۵ باشد.');
+                    editCardNumberInput.focus();
+                    editCardNumberInput.select();
+                    return;
+                }
+            }
+
             const formData = new FormData(editForm);
             formData.append('action', 'save_visitor');
             if (!formData.get('exit_time')) formData.set('exit_time', '');
@@ -468,6 +520,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     else alert(result.message);
                     editModal.style.display = 'none';
                     loadVisitors();
+                    checkCarwashAlerts();
+                    refreshOccupiedCards();
                 } else {
                     alert(result.message);
                 }

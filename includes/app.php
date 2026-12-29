@@ -148,6 +148,145 @@ function app_normalize_payment_method(?string $value): string
     return $normalized;
 }
 
+/**
+ * نرمال‌سازی شماره کارت VIP: تبدیل ارقام فارسی/عربی به لاتین، حذف فاصله‌ها
+ * و صفرهای ابتدایی. خروجی null یعنی شماره‌ای وارد نشده است.
+ */
+function app_normalize_card_number($value): ?string
+{
+    $card = trim((string) $value);
+    if ($card === '') {
+        return null;
+    }
+
+    $card = str_replace(
+        ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'],
+        ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+        $card
+    );
+    $card = str_replace(
+        ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'],
+        ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+        $card
+    );
+    $card = preg_replace('/[\s\x{200c}\x{200e}\x{200f}]+/u', '', $card);
+    if ($card === null || $card === '') {
+        return null;
+    }
+    if (preg_match('/^\d+$/', $card)) {
+        $card = ltrim($card, '0');
+        if ($card === '') {
+            $card = '0';
+        }
+    }
+
+    return $card;
+}
+
+/**
+ * عبارت SQL برای نرمال‌سازی ستون شماره کارت (تبدیل ارقام فارسی/عربی و حذف فاصله).
+ */
+function app_card_number_sql_normalized(string $column = 'card_number'): string
+{
+    $col = preg_replace('/[^A-Za-z0-9_.]/', '', $column);
+    if ($col === '') {
+        $col = 'card_number';
+    }
+
+    $expr = "TRIM({$col})";
+    $map = [
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+        '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+    ];
+    foreach ($map as $from => $to) {
+        $expr = "REPLACE({$expr}, '{$from}', '{$to}')";
+    }
+    $expr = "REPLACE({$expr}, ' ', '')";
+
+    return $expr;
+}
+
+/**
+ * همگام‌سازی یک‌باره داده‌های قدیمی کارت: تبدیل ارقام، آزادسازی تخصیص‌های
+ * یتیم/مراجع حذف‌شده و ساخت ردیف تاریخچه برای کارت‌های فعالِ بدون رکورد.
+ */
+function app_sync_card_consistency(mysqli $conn): void
+{
+    $conn->query("CREATE TABLE IF NOT EXISTS schema_migrations (
+        migration VARCHAR(100) PRIMARY KEY,
+        applied_at DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+    $check = $conn->query("SELECT 1 FROM schema_migrations WHERE migration = '2026_12_29_card_sync' LIMIT 1");
+    if ($check && $check->num_rows > 0) {
+        $check->close();
+        return;
+    }
+    if ($check) {
+        $check->close();
+    }
+
+    $ok = true;
+    $visitorCardSql = app_card_number_sql_normalized('card_number');
+    $assignCardSql = app_card_number_sql_normalized('card_number');
+
+    $ok = $ok && (bool) $conn->query("UPDATE visitors
+        SET card_number = {$visitorCardSql}
+        WHERE card_number IS NOT NULL AND TRIM(card_number) <> ''
+          AND card_number <> {$visitorCardSql}");
+    $ok = $ok && (bool) $conn->query("UPDATE visitors
+        SET card_number = NULL
+        WHERE card_number IS NOT NULL AND TRIM(card_number) = ''");
+    $ok = $ok && (bool) $conn->query("UPDATE card_assignments
+        SET card_number = {$assignCardSql}
+        WHERE card_number IS NOT NULL AND TRIM(card_number) <> ''
+          AND card_number <> {$assignCardSql}");
+    $ok = $ok && (bool) $conn->query("UPDATE visitors
+        SET card_number = NULL
+        WHERE deleted_at IS NOT NULL AND card_number IS NOT NULL");
+
+    // هر تخصیص باز که مراجعش حذف شده، خارج شده، کارتش عوض/پاک شده یا وجود ندارد بسته می‌شود
+    $ok = $ok && (bool) $conn->query("UPDATE card_assignments ca
+        LEFT JOIN visitors v ON v.id = ca.visitor_id
+        SET ca.exit_time = COALESCE(v.exit_time, NOW())
+        WHERE ca.exit_time IS NULL
+          AND (
+              v.id IS NULL
+              OR v.deleted_at IS NOT NULL
+              OR v.exit_time IS NOT NULL
+              OR v.card_number IS NULL
+              OR TRIM(v.card_number) = ''
+              OR TRIM(v.card_number) <> TRIM(ca.card_number)
+          )");
+
+    // کارت فعالِ مراجعه‌کننده بدون ردیف باز در تاریخچه باید ردیف باز داشته باشد
+    $ok = $ok && (bool) $conn->query("INSERT INTO card_assignments
+        (card_number, visitor_id, name, phone, car_info, plate,
+         payment_method, paid_amount, entry_time, exit_time,
+         assigned_date, carwash_status)
+        SELECT TRIM(v.card_number), v.id, v.name, v.phone, v.car_info, v.plate,
+               v.payment_method, v.paid_amount, v.entry_time, v.exit_time,
+               COALESCE(v.entry_date, DATE(v.entry_time)), v.carwash_status
+        FROM visitors v
+        WHERE v.deleted_at IS NULL
+          AND v.exit_time IS NULL
+          AND v.card_number IS NOT NULL
+          AND TRIM(v.card_number) <> ''
+          AND NOT EXISTS (
+              SELECT 1 FROM card_assignments ca
+              WHERE ca.visitor_id = v.id
+                AND ca.exit_time IS NULL
+                AND TRIM(ca.card_number) = TRIM(v.card_number)
+          )");
+
+    if ($ok) {
+        $conn->query("INSERT IGNORE INTO schema_migrations (migration, applied_at)
+                      VALUES ('2026_12_29_card_sync', NOW())");
+    }
+}
+
 function app_db_connect(): mysqli
 {
     $config = app_database_config();
@@ -245,6 +384,9 @@ function ensure_runtime_schema(mysqli $conn): void
                       FROM visitors
                       WHERE card_number IS NOT NULL AND card_number <> '' AND deleted_at IS NULL");
     }
+
+    // یک‌بار داده‌های قدیمی کارت را با رکوردهای فعال مراجعین همگام می‌کند
+    app_sync_card_consistency($conn);
 
     // جدول ردپای تغییرات
     $auditCheck = $conn->query("SHOW TABLES LIKE 'visitor_audit'");
@@ -453,8 +595,8 @@ function login_record_attempt(mysqli $conn, string $username, bool $successful):
  */
 function card_history_assign(mysqli $conn, int $visitorId, string $cardNumber): void
 {
-    $cardNumber = trim($cardNumber);
-    if ($cardNumber === '' || $visitorId <= 0) {
+    $cardNumber = app_normalize_card_number($cardNumber);
+    if ($cardNumber === null || $cardNumber === '' || $visitorId <= 0) {
         return;
     }
 
@@ -563,6 +705,39 @@ function card_history_release(mysqli $conn, int $visitorId, ?string $exitTime = 
         return;
     }
     $stmt->bind_param('si', $when, $visitorId);
+    $stmt->execute();
+    $stmt->close();
+}
+
+/**
+ * بستن تخصیص‌های باز مراجع که با شماره کارت جدید او هم‌خوان نیستند.
+ * وقتی کاربر شماره کارت را عوض می‌کند یا پاک می‌کند، فقط کارت فعلی باید باز بماند.
+ */
+function card_history_release_other(mysqli $conn, int $visitorId, string $keepCardNumber, ?string $exitTime = null): void
+{
+    $keepCardNumber = app_normalize_card_number($keepCardNumber);
+    if ($visitorId <= 0 || $keepCardNumber === null || $keepCardNumber === '') {
+        return;
+    }
+
+    $check = $conn->query("SHOW TABLES LIKE 'card_assignments'");
+    $has = (bool) ($check && $check->num_rows > 0);
+    if ($check) {
+        $check->close();
+    }
+    if (!$has) {
+        return;
+    }
+
+    $when = $exitTime ?: date('Y-m-d H:i:s');
+    $stmt = $conn->prepare("UPDATE card_assignments
+                            SET exit_time = ?
+                            WHERE visitor_id = ? AND exit_time IS NULL
+                              AND TRIM(card_number) <> ?");
+    if (!$stmt) {
+        return;
+    }
+    $stmt->bind_param('sis', $when, $visitorId, $keepCardNumber);
     $stmt->execute();
     $stmt->close();
 }

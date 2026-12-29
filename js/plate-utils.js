@@ -19,6 +19,20 @@ function toPersianDigits(str) {
 }
 
 /**
+ * Normalize a VIP card number: Persian/Arabic digits to English, remove
+ * spaces/formatting characters and leading zeros.
+ */
+function normalizeCardNumber(value) {
+    if (value === null || value === undefined) return '';
+    let text = toEnglishDigits(String(value)).trim();
+    text = text.replace(/[\s\u200c\u200e\u200f]+/g, '');
+    if (/^\d+$/.test(text)) {
+        text = text.replace(/^0+(?=\d)/, '');
+    }
+    return text;
+}
+
+/**
  * Normalize a plate string by removing separators ("-", spaces, "_") and the
  * "ایران" / "IRAN" segment, and by converting Persian/Arabic digits to English.
  * Example: "56ب452 ایران 66" -> "66ب45256"
@@ -136,6 +150,7 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         toEnglishDigits,
         toPersianDigits,
+        normalizeCardNumber,
         normalizePlate,
         parsePlateParts,
         standardizePlate,
@@ -150,6 +165,7 @@ if (typeof module !== 'undefined' && module.exports) {
 window.NCPPlateUtils = {
     toEnglishDigits,
     toPersianDigits,
+    normalizeCardNumber,
     normalizePlate,
     parsePlateParts,
     standardizePlate,

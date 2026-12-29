@@ -100,7 +100,7 @@ $conn->close();
                 </div>
                 <div class="form-group" id="card-number-group">
                     <label for="card_number"><i class="fas fa-credit-card"></i> شماره کارت:</label>
-                    <input type="text" id="card_number" name="card_number" placeholder="شماره کارت VIP">
+                    <input type="text" id="card_number" name="card_number" placeholder="شماره کارت VIP (۱۰۱ تا ۱۲۵)" inputmode="numeric">
                 </div>
             </div>
             <div class="form-row">

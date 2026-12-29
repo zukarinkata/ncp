@@ -197,7 +197,7 @@ $conn->close();
                 </div>
                 <div class="form-group">
                     <label for="edit-card_number"><i class="fas fa-credit-card"></i> شماره کارت:</label>
-                    <input type="text" id="edit-card_number" name="card_number" placeholder="شماره کارت VIP">
+                    <input type="text" id="edit-card_number" name="card_number" placeholder="شماره کارت VIP (۱۰۱ تا ۱۲۵)" inputmode="numeric">
                 </div>
                 <div class="form-group">
                     <label for="edit-payment_method"><i class="fas fa-hand-holding-usd"></i> شیوه پرداخت:</label>

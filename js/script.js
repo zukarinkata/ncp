@@ -104,6 +104,38 @@ function initMainPage() {
     serviceTypeSelect.addEventListener('change', toggleCardNumberField);
     toggleCardNumberField();
 
+    function normalizeCardInputValue(value) {
+        if (window.NCPPlateUtils && typeof window.NCPPlateUtils.normalizeCardNumber === 'function') {
+            return window.NCPPlateUtils.normalizeCardNumber(value);
+        }
+        const raw = value === null || value === undefined ? '' : String(value);
+        return raw
+            .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+            .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+            .trim()
+            .replace(/[\s\u200c\u200e\u200f]+/g, '')
+            .replace(/^0+(?=\d)/, '');
+    }
+
+    function isRackCardNumber(value) {
+        return /^(10[1-9]|11[0-9]|12[0-5])$/.test(String(value || ''));
+    }
+
+    function normalizeCardInput() {
+        if (!cardNumberInput) return '';
+        const normalized = normalizeCardInputValue(cardNumberInput.value);
+        if (normalized !== cardNumberInput.value) {
+            cardNumberInput.value = normalized;
+        }
+        return normalized;
+    }
+
+    function refreshOccupiedCards() {
+        if (window.NCPCardHistory?.loadOccupiedCards) {
+            window.NCPCardHistory.loadOccupiedCards();
+        }
+    }
+
     function setEntryTimeDefault() {
         if (window.JDP) JDP.setValue(entryTimeInput, formatDateTimeLocal(new Date()));
         else entryTimeInput.value = formatDateTimeLocal(new Date());
@@ -244,8 +276,15 @@ function initMainPage() {
             return; 
         }
 
-        if (serviceTypeSelect.value === 'پارک توسط راننده' && cardNumberInput.value) {
-            const isCardAvailable = await checkCardAvailability(cardNumberInput.value, visitorIdField.value);
+        const normalizedCard = normalizeCardInput();
+        if (normalizedCard) {
+            if (!isRackCardNumber(normalizedCard)) {
+                alert('شماره کارت VIP باید عددی بین ۱۰۱ تا ۱۲۵ باشد.');
+                cardNumberInput.focus();
+                cardNumberInput.select();
+                return;
+            }
+            const isCardAvailable = await checkCardAvailability(normalizedCard, visitorIdField.value);
             if (!isCardAvailable) {
                 alert('این شماره کارت در حال حاضر به مراجعه‌کننده دیگری اختصاص داده شده است!');
                 cardNumberInput.focus();
@@ -285,6 +324,7 @@ function initMainPage() {
                         alert(result.message);
                     }
                     loadVisitors();
+                    refreshOccupiedCards();
                     clearForm();
                 } else {
                     alert(result.message);
@@ -685,7 +725,7 @@ function initMainPage() {
             serviceTypeSelect.value = visitor.service_type;
             document.getElementById('payment_method').value = visitor.payment_method;
             paidAmountInput.value = visitor.paid_amount || 0;
-            cardNumberInput.value = visitor.card_number || '';
+            cardNumberInput.value = normalizeCardInputValue(visitor.card_number || '');
             if (window.JDP) {
                 JDP.setValue(entryTimeInput, formatDateTimeLocal(visitor.entry_time));
                 JDP.setValue(exitTimeInput, visitor.exit_time ? formatDateTimeLocal(visitor.exit_time) : '');
@@ -752,6 +792,7 @@ function initMainPage() {
                         else alert('خروج ثبت شد.');
                         loadVisitors();
                         refreshCarwashAlerts();
+                        refreshOccupiedCards();
                     } else {
                         alert(result.message);
                     }
@@ -797,6 +838,8 @@ function initMainPage() {
                     if (result.status === 'success') {
                         if (typeof Notyf !== 'undefined') new Notyf({duration: 4000, position: {x: 'left', y: 'bottom'}}).success('حذف با موفقیت انجام شد.');
                         loadVisitors();
+                        refreshCarwashAlerts();
+                        refreshOccupiedCards();
                     } else {
                         alert(result.message);
                     }
@@ -857,7 +900,7 @@ function initMainPage() {
 
     async function checkCardAvailability(cardNumber, currentVisitorId = '') {
         try {
-            const response = await fetch(`index.php?action=check_card_availability&card_number=${cardNumber}&current_id=${currentVisitorId}`);
+            const response = await fetch(`index.php?action=check_card_availability&card_number=${encodeURIComponent(cardNumber)}&current_id=${encodeURIComponent(currentVisitorId)}`);
             const result = await response.json();
             return result.available;
         } catch (error) {
@@ -866,8 +909,15 @@ function initMainPage() {
     }
 
     cardNumberInput.addEventListener('change', async () => {
-        if (serviceTypeSelect.value === 'پارک توسط راننده' && cardNumberInput.value.trim()) {
-            const isAvailable = await checkCardAvailability(cardNumberInput.value, document.getElementById('visitor-id').value);
+        const normalizedCard = normalizeCardInput();
+        if (serviceTypeSelect.value === 'پارک توسط راننده' && normalizedCard) {
+            if (!isRackCardNumber(normalizedCard)) {
+                alert('شماره کارت VIP باید عددی بین ۱۰۱ تا ۱۲۵ باشد.');
+                cardNumberInput.focus();
+                cardNumberInput.select();
+                return;
+            }
+            const isAvailable = await checkCardAvailability(normalizedCard, document.getElementById('visitor-id').value);
             if (!isAvailable) {
                 alert('این شماره کارت در حال حاضر به مراجعه‌کننده دیگری اختصاص داده شده است!');
                 cardNumberInput.focus();
