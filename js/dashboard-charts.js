@@ -1,4 +1,27 @@
 (function () {
+    const chartInstances = {};
+
+    function getCssVar(name, fallback) {
+        try {
+            const value = getComputedStyle(document.documentElement).getPropertyValue(name);
+            return value && value.trim() ? value.trim() : fallback;
+        } catch (error) {
+            return fallback;
+        }
+    }
+
+    function getChartPalette() {
+        return {
+            text: getCssVar('--chart-text', '#e2e8f0'),
+            grid: getCssVar('--chart-grid', 'rgba(164, 175, 105, 0.33)'),
+            income: getCssVar('--chart-income', '#28a745'),
+            incomeBg: getCssVar('--chart-income-bg', 'rgba(40, 167, 69, 0.12)'),
+            hourly: getCssVar('--chart-hourly', '#007bff'),
+            week: getCssVar('--chart-week', '#5f27cd'),
+            error: getCssVar('--danger-color', '#fca5a5')
+        };
+    }
+
     function parseData(root, name, fallback) {
         try {
             return JSON.parse(root.dataset[name] || JSON.stringify(fallback));
@@ -16,17 +39,29 @@
         const existingError = canvas.parentElement.querySelector('.chart-error');
         if (existingError) {
             existingError.textContent = message;
+            existingError.style.color = getChartPalette().error;
             return;
         }
 
         const error = document.createElement('div');
         error.className = 'chart-error';
-        error.style.color = '#fca5a5';
+        error.style.color = getChartPalette().error;
         error.style.fontSize = '0.95rem';
         error.style.padding = '18px 0';
         error.style.textAlign = 'center';
         error.textContent = message;
         canvas.parentElement.appendChild(error);
+    }
+
+    function destroyCharts() {
+        Object.keys(chartInstances).forEach(function (canvasId) {
+            try {
+                chartInstances[canvasId].destroy();
+            } catch (error) {
+                // ignore
+            }
+            delete chartInstances[canvasId];
+        });
     }
 
     function createChart(canvasId, config) {
@@ -39,12 +74,22 @@
             return;
         }
 
-        new Chart(context, config);
+        if (chartInstances[canvasId]) {
+            try {
+                chartInstances[canvasId].destroy();
+            } catch (error) {
+                // ignore
+            }
+            delete chartInstances[canvasId];
+        }
+
+        chartInstances[canvasId] = new Chart(context, config);
     }
 
-    function renderDashboardCharts() {
+    function renderDashboardCharts(force) {
         const root = document.getElementById('dashboard-charts-root');
-        if (!root || root.dataset.rendered === 'true') return;
+        if (!root) return;
+        if (!force && root.dataset.rendered === 'true') return;
 
         if (typeof Chart === 'undefined') {
             console.error('Chart.js failed to load.');
@@ -61,10 +106,13 @@
         const hourlyData = parseData(root, 'hourly', []);
         const weekData = parseData(root, 'week', []);
         const weekLabels = parseData(root, 'weekLabels', []);
+        const palette = getChartPalette();
 
         root.dataset.rendered = 'true';
-        Chart.defaults.color = '#e2e8f0';
-        Chart.defaults.borderColor = 'rgba(164, 175, 105, 0.33)';
+        destroyCharts();
+
+        Chart.defaults.color = palette.text;
+        Chart.defaults.borderColor = palette.grid;
 
         createChart('serviceChart', {
             type: 'pie',
@@ -80,7 +128,7 @@
 
         createChart('incomeChart', {
             type: 'line',
-            data: { labels: incomeDates, datasets: [{ label: 'درآمد (تومان)', data: incomeValues, borderColor: '#28a745', backgroundColor: 'rgba(40,167,69,0.1)', borderWidth: 2, fill: true, tension: 0.3 }] },
+            data: { labels: incomeDates, datasets: [{ label: 'درآمد (تومان)', data: incomeValues, borderColor: palette.income, backgroundColor: palette.incomeBg, borderWidth: 2, fill: true, tension: 0.3 }] },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -95,13 +143,13 @@
 
         createChart('hourlyChart', {
             type: 'bar',
-            data: { labels: hourlyLabels, datasets: [{ label: 'تعداد خودرو', data: hourlyData, backgroundColor: '#007bff' }] },
+            data: { labels: hourlyLabels, datasets: [{ label: 'تعداد خودرو', data: hourlyData, backgroundColor: palette.hourly }] },
             options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'تعداد' } } } }
         });
 
         createChart('weekChart', {
             type: 'bar',
-            data: { labels: weekLabels, datasets: [{ label: 'تعداد ورودی', data: weekData, backgroundColor: '#5f27cd' }] },
+            data: { labels: weekLabels, datasets: [{ label: 'تعداد ورودی', data: weekData, backgroundColor: palette.week }] },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -122,5 +170,10 @@
     }
 
     window.renderDashboardCharts = renderDashboardCharts;
-    document.addEventListener('DOMContentLoaded', renderDashboardCharts);
+    document.addEventListener('DOMContentLoaded', function () { renderDashboardCharts(); });
+    document.addEventListener('ncp:themechange', function () {
+        if (document.getElementById('dashboard-charts-root')) {
+            renderDashboardCharts(true);
+        }
+    });
 })();

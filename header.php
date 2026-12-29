@@ -1,4 +1,5 @@
 <?php if (!defined('ACCESS_CHECK')) { die('Direct access not allowed'); } ?>
+<script src="js/theme.js?v=<?php echo function_exists('get_auto_version') ? get_auto_version('js/theme.js') : time(); ?>"></script>
 <script>window.NCP_CSRF_TOKEN = <?php echo json_encode(csrf_token(), JSON_UNESCAPED_UNICODE); ?>;</script>
 <script src="js/htmx.js" defer></script>
 <script src="js/mujs.js" defer></script>
@@ -42,6 +43,30 @@
                     <a href="manage_users.php" data-ncp-nav><i class="fas fa-users-cog"></i> مدیریت کاربران</a>
                     <a href="add_user.php" data-ncp-nav><i class="fas fa-user-plus"></i> افزودن کاربر</a>
                 <?php } ?>
+                <div class="theme-picker" role="group" aria-label="انتخاب تم ظاهری">
+                    <span class="theme-picker-label"><i class="fas fa-palette"></i> تم ظاهری</span>
+                    <div class="theme-options">
+                        <button type="button" class="theme-option" data-theme-option="spring" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-spring" aria-hidden="true"></span>
+                            <span class="theme-name">بهاره</span>
+                        </button>
+                        <button type="button" class="theme-option" data-theme-option="summer" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-summer" aria-hidden="true"></span>
+                            <span class="theme-name">تابستانه</span>
+                        </button>
+                        <button type="button" class="theme-option" data-theme-option="autumn" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-autumn" aria-hidden="true"></span>
+                            <span class="theme-name">پاییزه</span>
+                        </button>
+                        <button type="button" class="theme-option" data-theme-option="winter" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-winter" aria-hidden="true"></span>
+                            <span class="theme-name">زمستانه</span>
+                        </button>
+                    </div>
+                    <button type="button" class="theme-reset" data-theme-option="default" aria-pressed="false">
+                        <i class="fas fa-rotate-left"></i> تم پیش‌فرض
+                    </button>
+                </div>
                 <a href="logout.php" class="dropdown-danger"><i class="fas fa-sign-out-alt"></i> خروج</a>
             </div>
         </div>

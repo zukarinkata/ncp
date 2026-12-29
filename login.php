@@ -58,8 +58,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/webp" href="img/favicon.webp">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1">
     <link rel="manifest" href="site.webmanifest?v=2">
-    <link rel="stylesheet" href="css/style.css?v=21011405">
+    <link rel="stylesheet" href="css/style.css?v=<?php echo @filemtime('css/style.css'); ?>">
     <link rel="stylesheet" href="font/css/all.css">
+    <script src="js/theme.js?v=<?php echo @filemtime('js/theme.js'); ?>"></script>
     <style>
         body {
             font-family: 'B Nazanin', Tahoma, sans-serif;
@@ -151,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     </style>
 </head>
-<body>
+<body class="login-page">
     <div class="login-clock-wrapper">
         <canvas id="loginClockCanvas" width="150" height="150"></canvas>
     </div>

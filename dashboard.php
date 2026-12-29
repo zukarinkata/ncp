@@ -312,7 +312,7 @@ $pageTitle = 'داشبورد مدیریتی پارکینگ VIP بیمارستا�
             $statsDateJalali = convertToJalali($stats_date, 'Y/m/d');
             $staleDays = (int) floor((strtotime($today) - strtotime($stats_date)) / 86400);
             ?>
-            <div style="margin-bottom:20px; padding:14px 18px; border-radius:10px; border:1px solid rgba(255,193,7,0.5); background:rgba(255,193,7,0.12); color:#fbbf24; font-size:0.95rem; line-height:1.8;">
+            <div class="stale-notice" style="margin-bottom:20px; padding:14px 18px; border-radius:10px; border:1px solid rgba(255,193,7,0.5); background:rgba(255,193,7,0.12); color:#fbbf24; font-size:0.95rem; line-height:1.8;">
                 <i class="fas fa-info-circle"></i>
                 امروز (<?= htmlspecialchars(convertToJalali($today, 'Y/m/d')) ?>) هیچ رکوردی ثبت نشده است.
                 کارت‌ها و نمودارهای «امروز» بر اساس آخرین روز دارای داده نمایش داده می‌شوند:
