@@ -45,23 +45,6 @@
                 <a href="logout.php" class="dropdown-danger"><i class="fas fa-sign-out-alt"></i> خروج</a>
             </div>
         </div>
-
-        <?php
-        if (function_exists('getLicenseExpiryDate')) {
-            $expiry_gregorian = getLicenseExpiryDate();
-            if ($expiry_gregorian) {
-                if (!function_exists('jdate')) {
-                    require_once __DIR__ . '/jdf.php';
-                }
-                $expiry_jalali = jdate('Y/m/d', strtotime($expiry_gregorian));
-                ?>
-                <div class="dropdown-license">
-                    <i class="fas fa-key"></i> اعتبار لایسنس: <?php echo htmlspecialchars($expiry_jalali, ENT_QUOTES, 'UTF-8'); ?>
-                </div>
-                <?php
-            }
-        }
-        ?>
     </div>
 </div>
 

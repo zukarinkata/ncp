@@ -2,7 +2,7 @@
     const pdfContentMarkup = `
         <div class="pdf-content">
             <div class="pdf-section">
-                <h2>📘 راهنمای نصب و فعال‌سازی (مخصوص مدیر سیستم)</h2>
+                <h2>📘 راهنمای نصب و راه‌اندازی (مخصوص مدیر سیستم)</h2>
                 <div class="section-technical">
                     <h3>۱. پیش‌نیازها</h3>
                     <p>برای اجرای این سامانه روی کامپیوتر پارکینگ، نیاز به یک نرم‌افزار سرور محلی دارید (مانند XAMPP یا WampServer).</p>
@@ -28,13 +28,8 @@
                     <div class="pdf-note"><strong>نکته:</strong> برای تغییر بدون دست زدن به کد، متغیرهای <code>NCP_DB_HOST</code>، <code>NCP_DB_USER</code>، <code>NCP_DB_PASSWORD</code>، <code>NCP_DB_NAME</code> را تنظیم کنید.</div>
                 </div>
                 <div class="section-technical">
-                    <h3>۵. فعال‌سازی لایسنس</h3>
-                    <ol>
-                        <li>آدرس <code>install.php</code> بدون لایسنس هم قابل اجراست.</li>
-                        <li>برای تولید کد لایسنس، از خط فرمان اجرا کنید: <code>php gl.php 2030-01-01</code> (تاریخ انقضا).</li>
-                        <li>کد تولیدشده را در فایل <code>license.key</code> قرار دهید یا در صفحه «سامانه قفل شده است» وارد کنید.</li>
-                        <li><strong>مهم:</strong> مقدار <code>NCP_LICENSE_SECRET</code> را روی سرور تنظیم کنید. اگر تنظیم نشود، مقدار پیش‌فرض قدیمی استفاده می‌شود و امنیت لایسنس تضمین نمی‌شود.</li>
-                    </ol>
+                    <h3>۵. لایسنس و استفاده آزاد</h3>
+                    <p>این سامانه بدون نیاز به لایسنس کار می‌کند و استفاده از آن برای همه آزاد است.</p>
                 </div>
             </div>
             <div class="pdf-section">

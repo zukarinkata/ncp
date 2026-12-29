@@ -6,19 +6,12 @@
 *.tmp
 includes/local-config.php.tmp
 
-# credentials and licenses
-license.key
+# credentials
 includes/local-config.php
 
 # OS noise
 .DS_Store
 Thumbs.db
-
-# زیرسیستم جدا (مخزن مستقل خودش را دارد)
-carwash/
-
-# فایل لایسنس غیرفعال‌شده
-license.disabled
 
 # نسخه‌های پشتیبان دیتابیس
 backups/

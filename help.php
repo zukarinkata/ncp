@@ -746,14 +746,6 @@ $pageTitle = 'راهنمای جامع سامانه';
                         </tbody>
                     </table>
 
-                    <h3><i class="fas fa-shield-halved"></i> لایسنس</h3>
-                    <p>اعتبار سامانه از فایل <code>license.key</code> خوانده می‌شود. تاریخ انقضا داخل فایل، با یک امضای SHA-256 بدست‌آمده از ترتیب <code>expiry||signature</code> و کلید محرمانه <code>NCP_LICENSE_SECRET</code> محافظت می‌شود. ساخت کلید فقط از خط فرمان انجام می‌شود:</p>
-                    <p><code>php gl.php 2030-01-01</code></p>
-                    <div class="warn-box">
-                        <strong><i class="fas fa-key"></i> کلید محرمانه را تغییر دهید</strong>
-                        مقدار پیش‌فرض <code>NCP2026</code> فقط برای سازگاری است. در محیط عملیاتی متغیر محیطی <code>NCP_LICENSE_SECRET</code> را تنظیم کنید؛ در غیر این‌صورت هر کسی می‌تواند برای خودش لایسنس بسازد.
-                    </div>
-
                     <h3><i class="fas fa-database"></i> نصب و مهاجرت</h3>
                     <ol>
                         <li>ابتدا از پوشه برنامه و دیتابیس نسخه پشتیبان بگیرید.</li>
@@ -761,6 +753,7 @@ $pageTitle = 'راهنمای جامع سامانه';
                         <li>برای نصب‌های قدیمی، <code>migrations/001_rebuild_schema.sql</code> و سپس <code>migrations/002_audit_and_carwash.sql</code> را به ترتیب اجرا کنید.</li>
                         <li>پس از نصب موفق، <code>install.php</code> را از سرور حذف کنید.</li>
                     </ol>
+                    <p><i class="fas fa-check-circle"></i> این سامانه بدون نیاز به لایسنس کار می‌کند و استفاده از آن برای همه آزاد است.</p>
 
                     <h3><i class="fas fa-lock"></i> امنیت</h3>
                     <ul>

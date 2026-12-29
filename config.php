@@ -1,7 +1,6 @@
 <?php
 
 require_once __DIR__ . '/includes/app.php';
-require_once __DIR__ . '/license_check.php';
 
 try {
     $conn = app_db_connect();
