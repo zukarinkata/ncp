@@ -2142,6 +2142,47 @@ td.card-cell .vip-card.is-compact .vip-card-chip {
     font-weight: 500;
 }
 
+/* کارت غیرفعال قفسه — شماره‌ای که به مراجعه‌کننده‌ای اختصاص داده نشده است */
+.vip-hero.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    filter: grayscale(0.75);
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    user-select: none;
+    pointer-events: none;
+}
+
+.vip-hero.is-disabled .vip-hero-number {
+    background: rgba(255, 255, 255, 0.10);
+    color: rgba(238, 243, 251, 0.72);
+    font-size: 0.92rem;
+}
+
+.vip-hero-body-free {
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+}
+
+.vip-hero-free-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(238, 243, 251, 0.62);
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.vip-hero-free-status i {
+    font-size: 0.6rem;
+}
+
 /* گرید پنل اشغال — ۵ کارت در هر سطر؛ بقیه به سطرهای بعد می‌روند */
 .occupied-cards-grid {
     display: grid;

@@ -232,7 +232,7 @@ $conn->close();
         <div id="occupied-cards-modal" class="modal" aria-hidden="true">
             <div class="modal-content is-wide" role="dialog" aria-modal="true" aria-labelledby="occupied-cards-title">
                 <div class="occupied-modal-head">
-                    <h2 id="occupied-cards-title"><i class="fas fa-id-card"></i> کارت‌های در اختیار مراجعین</h2>
+                    <h2 id="occupied-cards-title"><i class="fas fa-id-card"></i> قفسه کارتها — شماره‌های ۱۰۱ تا ۱۲۵</h2>
                     <button type="button" id="occupied-cards-close" class="Btn" style="padding:6px 14px;">
                         <i class="fas fa-times"></i> بستن
                     </button>

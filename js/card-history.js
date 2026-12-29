@@ -4,6 +4,10 @@
 (function () {
     'use strict';
 
+    // قفسه کارتها همیشه شامل شماره‌های ۱۰۱ تا ۱۲۵ است
+    const CARD_RACK_START = 101;
+    const CARD_RACK_END = 125;
+
     function esc(value) {
         if (typeof escapeHTML === 'function') return escapeHTML(value);
         if (value === null || value === undefined) return '';
@@ -182,6 +186,66 @@
         </div>`;
     }
 
+    /**
+     * کارت غیرفعال قفسه برای کارتی که به مراجعه‌کننده‌ای اختصاص داده نشده است.
+     * @param {string} cardNumber شماره کارت
+     * @returns {string} HTML کارت غیرفعال
+     */
+    function buildDisabledCard(cardNumber) {
+        const number = esc(String(cardNumber));
+        return `<div class="vip-hero is-empty is-disabled" aria-disabled="true" data-card-free="${number}" title="این کارت به مراجعه‌کننده‌ای اختصاص داده نشده است">
+            <span class="vip-hero-top">
+                <span class="vip-hero-brand">NCP</span>
+                <span class="vip-hero-number">${number}</span>
+            </span>
+            <span class="vip-hero-body vip-hero-body-free">
+                <span class="vip-hero-free-status"><i class="fas fa-lock"></i> آزاد (غیرفعال)</span>
+            </span>
+        </div>`;
+    }
+
+    /**
+     * نقشه کارت‌های فعال (در اختیار مراجعین) بر اساس شماره کارت.
+     * کارت آزادشده امروز (دارای exit_time) در قفسه غیرفعال نمایش داده می‌شود.
+     * @param {Array} cards ردیف‌های برگشتی از fetch_occupied_cards
+     * @returns {Map<string, object>}
+     */
+    function activeCardsByNumber(cards) {
+        const map = new Map();
+        (Array.isArray(cards) ? cards : []).forEach((card) => {
+            if (!card || card.exit_time) return;
+            const key = String(card.card_number == null ? '' : card.card_number).trim();
+            if (!key) return;
+            map.set(key, card);
+        });
+        return map;
+    }
+
+    /**
+     * ساخت HTML کل قفسه کارتها از شماره ۱۰۱ تا ۱۲۵.
+     * کارت‌های تخصیص‌نیافته به‌صورت غیرفعال (غیرقابل کلیک) هستند.
+     * @param {Array} cards ردیف‌های برگشتی از fetch_occupied_cards
+     * @returns {{html: string, activeCount: number}}
+     */
+    function buildRackState(cards) {
+        const active = activeCardsByNumber(cards);
+        const items = [];
+        let activeCount = 0;
+
+        for (let n = CARD_RACK_START; n <= CARD_RACK_END; n++) {
+            const key = String(n);
+            const card = active.get(key);
+            if (card) {
+                activeCount += 1;
+                items.push(buildHeroCard(card));
+            } else {
+                items.push(buildDisabledCard(key));
+            }
+        }
+
+        return { html: items.join(''), activeCount };
+    }
+
     // ---- عناصر DOM (هر بار تازه خوانده می‌شوند تا ماژول به بارگذاری صفحه وابسته نباشد) ----
     const $ = (id) => document.getElementById(id);
 
@@ -207,22 +271,15 @@
             const response = await fetch('index.php?action=fetch_occupied_cards');
             const data = await response.json();
             const cards = data.cards || [];
+            const rack = buildRackState(cards);
 
             if (count) {
-                count.textContent = String(cards.length);
-                if (count.parentElement) {
-                    count.parentElement.style.display = cards.length ? '' : 'none';
-                }
+                count.textContent = String(rack.activeCount);
             }
 
-            if (!cards.length) {
-                list.innerHTML = '<div class="occupied-modal-empty">همه کارت‌ها آزاد هستند.</div>';
-                return;
-            }
+            list.innerHTML = rack.html;
 
-            list.innerHTML = cards.map(buildHeroCard).join('');
-
-            // هر کارت دارای شماره، تاریخچه همان کارت را باز می‌کند
+            // فقط کارت‌های فعال (دارای شماره اختصاص‌یافته) تاریخچه را باز می‌کنند
             list.querySelectorAll('.vip-hero[data-card]').forEach((el) => {
                 const num = el.getAttribute('data-card');
                 if (!num) return;
@@ -236,6 +293,11 @@
             });
         } catch (error) {
             console.error('Error loading occupied cards:', error);
+            if (!list.innerHTML.trim()) {
+                const rack = buildRackState([]);
+                list.innerHTML = rack.html;
+                if (count) count.textContent = '0';
+            }
         }
     }
 
@@ -389,6 +451,10 @@
 
     const api = {
         buildHeroCard,
+        buildDisabledCard,
+        buildRackState,
+        CARD_RACK_START,
+        CARD_RACK_END,
         historyRow,
         buildSummary,
         durationText,
