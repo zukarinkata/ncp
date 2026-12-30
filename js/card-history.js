@@ -424,13 +424,19 @@
         document.body.style.overflow = '';
     }
 
-    let bound = false;
+    let documentBound = false;
 
     function bind() {
-        if (bound) return;
         const el = elements();
         if (!el.list) return; // صفحه‌ای که قفسه کارت ندارد
-        bound = true;
+
+        // ناوبری درون‌برنامه‌ای (MuJS) بدنه صفحه را دوباره می‌سازد؛
+        // عناصر تازه باید دوباره شنونده بگیرند و شمارنده پر شود.
+        if (el.list.dataset.chBound === '1') {
+            loadOccupiedCards();
+            return;
+        }
+        el.list.dataset.chBound = '1';
 
         if (el.btn) el.btn.addEventListener('click', openOccupiedModal);
         if (el.closeBtn) el.closeBtn.addEventListener('click', closeOccupiedModal);
@@ -447,17 +453,20 @@
             });
         }
 
-        document.addEventListener('keydown', (event) => {
-            if (event.key !== 'Escape') return;
-            const now = elements();
-            if (now.histModal && now.histModal.style.display === 'block') {
-                closeCardHistory();
-                return;
-            }
-            if (now.modal && now.modal.style.display === 'block') {
-                closeOccupiedModal();
-            }
-        });
+        if (!documentBound) {
+            documentBound = true;
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape') return;
+                const now = elements();
+                if (now.histModal && now.histModal.style.display === 'block') {
+                    closeCardHistory();
+                    return;
+                }
+                if (now.modal && now.modal.style.display === 'block') {
+                    closeOccupiedModal();
+                }
+            });
+        }
 
         // شمارنده هر ۳۰ ثانیه تازه می‌شود تا با ثبت ورود، خروج یا تغییر
         // شماره کارت همگام بماند. بدون باز بودن مودال هم شمارنده درست است.
@@ -494,4 +503,7 @@
     } else {
         bind();
     }
+
+    // هر بار رندر دوباره صفحه توسط MuJS، عناصر قفسه و شنونده‌ها از نو وصل می‌شوند
+    document.addEventListener('mu:after-render', bind);
 })();

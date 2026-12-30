@@ -8,6 +8,9 @@
     function runPageInitializers() {
         if (typeof window.initSharedUi === 'function') window.initSharedUi();
         if (typeof window.initMainPage === 'function') window.initMainPage();
+        if (window.NCPCardHistory && typeof window.NCPCardHistory.init === 'function') {
+            window.NCPCardHistory.init();
+        }
         if (typeof window.initPhoneNumbersPage === 'function') window.initPhoneNumbersPage();
         if (typeof window.initSearchPage === 'function') window.initSearchPage();
         if (typeof window.renderDashboardCharts === 'function') window.renderDashboardCharts();
